@@ -1,0 +1,55 @@
+name: ios-unsigned-ipa
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Scaffold iOS project and register native sources
+        run: |
+          bash tool/bootstrap_ios.sh
+          sudo gem install xcodeproj --no-document
+          ruby tool/register_swift_sources.rb
+      - name: Verify Apple toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -showsdks | grep -q "iphoneos26"
+          xcode-select -p
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter config --enable-swift-package-manager
+          flutter pub get
+      - name: Analyze and test
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Build unsigned app
+        run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          rm -rf build/unsigned
+          mkdir -p build/unsigned/Payload
+          cp -R build/ios/iphoneos/Runner.app build/unsigned/Payload/
+          cd build/unsigned
+          zip -qry "../private_vault-unsigned-${GITHUB_RUN_NUMBER}.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-vault-unsigned-ipa
+          path: build/private_vault-unsigned-*.ipa
+          if-no-files-found: error
+          retention-days: 7

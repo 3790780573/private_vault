@@ -1,0 +1,160 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import '../../core/vault_bridge.dart';
+import '../../core/vault_blob_bridge.dart';
+import '../../core/vault_data_bridge.dart';
+import '../../domain/default_vault.dart';
+import '../backup/vault_backup_controller.dart';
+import '../home/home_shell.dart';
+import '../library/library_controller.dart';
+import '../library/library_import_coordinator.dart';
+import '../library/library_page.dart';
+import '../settings/settings_page.dart';
+import '../setup/setup_page.dart';
+import '../trash/trash_page.dart';
+import '../unlock/unlock_page.dart';
+import '../../ui/widgets/vault_glass_controls.dart';
+Future<bool> _vaultExists() async {
+  final container = Directory.systemTemp.parent;
+  final bootstrap = File('${container.path}/Library/Application Support/PrivateVault/bootstrap.json');
+  return bootstrap.exists();
+}
+class VaultStartGate extends StatefulWidget {
+  const VaultStartGate({
+    super.key,
+    required this.bridge,
+    this.onUnlocked,
+    this.onForgot,
+  });
+  final VaultBridge bridge;
+  final VoidCallback? onUnlocked;
+  final VoidCallback? onForgot;
+  @override
+  State<VaultStartGate> createState() => _VaultStartGateState();
+}
+class _VaultStartGateState extends State<VaultStartGate> {
+  GuardPhase? _phase;
+  bool? _hasVault;
+  Object? _error;
+  bool _unlocked = false;
+  LibraryController? _controller;
+  final VaultDataBridge _data = VaultDataBridge();
+  final VaultBlobBridge _blobs = VaultBlobBridge();
+  final LibraryImportCoordinator _importer = LibraryImportCoordinator();
+  late final VaultBackupController _backup;
+  @override
+  void initState() {
+    super.initState();
+    _backup = VaultBackupController(auth: widget.bridge);
+    _load();
+  }
+  @override
+  void dispose() {
+    _backup.dispose();
+    super.dispose();
+  }
+  Future<void> _load() async {
+    try {
+      final phase = await widget.bridge.phase();
+      final hasVault = phase == GuardPhase.normal ? await _vaultExists() : false;
+      if (!mounted) return;
+      setState(() { _phase = phase; _hasVault = hasVault; _error = null; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    }
+  }
+  Future<void> _unlockedNow() async {
+    try {
+      final loaded = await _data.loadLibrary();
+      const vaultId = 'local-preview-vault';
+      final controller = LibraryController(
+        library: loaded ?? VaultDefaults.emptyLibrary(
+          vaultId: vaultId,
+          nowMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+        trash: VaultDefaults.emptyTrash(vaultId: vaultId),
+      );
+      controller.addListener(() {
+        _data.saveLibrary(controller.library).ignore();
+      });
+      if (loaded == null) _data.saveLibrary(controller.library).ignore();
+      if (!mounted) return;
+      setState(() { _unlocked = true; _controller = controller; _error = null; });
+      _backup.onUnlocked();
+      _backfillThumbnails(controller);
+      widget.onUnlocked?.call();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    }
+  }
+  Future<void> _chooseImport() => _importer.run(context, _controller!);
+  Future<void> _backfillThumbnails(LibraryController controller) async {
+    try {
+      final updated = await _blobs.backfillThumbnails();
+      if (updated <= 0 || !mounted) return;
+      final library = await _data.loadLibrary();
+      if (library == null) return;
+      final trash = controller.trashReady ? await _data.loadTrash() : null;
+      controller.replaceIndexes(library: library, trash: trash ?? controller.trash);
+    } catch (_) {}
+  }
+  Widget _notice(String message, {bool retry = false}) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              if (retry) ...[
+                const SizedBox(height: 16),
+                VaultGlassButton(label: '重试', onPressed: _load),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) return _notice('暂时无法读取安全状态。', retry: true);
+    final phase = _phase;
+    if (phase == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (phase != GuardPhase.normal) {
+      return switch (phase) {
+        GuardPhase.recoveryOpen => _notice('紧急恢复模式：仅允许输入恢复密钥。'),
+        GuardPhase.pending => _notice('保险库已锁定，等待恢复。'),
+        GuardPhase.wiping => _notice('正在擦除。'),
+        GuardPhase.wiped => _notice('已清空，可重新创建保险库。'),
+        GuardPhase.normal => _notice('正在检查保险库。'),
+      };
+    }
+    if (_unlocked) {
+      final controller = _controller!;
+      return HomeShell(
+        backup: _backup,
+        library: LibraryPage(controller: controller, onImport: _chooseImport),
+        trash: TrashPage(bridge: widget.bridge, controller: controller),
+        settings: SettingsPage(bridge: widget.bridge, controller: controller),
+      );
+    }
+    final hasVault = _hasVault;
+    if (hasVault == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!hasVault) {
+      return SetupPage(bridge: widget.bridge, onCreated: _load);
+    }
+    return UnlockPage(
+      bridge: widget.bridge,
+      onUnlocked: _unlockedNow,
+      onForgot: widget.onForgot,
+    );
+  }
+}

@@ -1,0 +1,36 @@
+import Flutter
+import UIKit
+
+@main
+@objc class AppDelegate: FlutterAppDelegate {
+    private var startupGuard: VaultBootstrapGuard?
+
+    override func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        _ = VaultPrivacyShield.shared
+        _ = VaultScreenshotMonitor.shared
+        let fm = FileManager.default
+        let base = (try? fm.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )) ?? fm.temporaryDirectory
+        let guardEngine = VaultBootstrapGuard(
+            vaultRoot: base.appendingPathComponent("PrivateVault", isDirectory: true)
+        )
+        startupGuard = guardEngine
+        _ = try? guardEngine.onColdStart()
+
+        GeneratedPluginRegistrant.register(with: self)
+        if let registrar = self.registrar(forPlugin: "VaultLiquidGlassView") {
+            registrar.register(
+                VaultLiquidGlassViewFactory(messenger: registrar.messenger()),
+                withId: "private_vault/liquid_glass"
+            )
+        }
+        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    }
+}

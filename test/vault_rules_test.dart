@@ -1,0 +1,120 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:private_vault/domain/default_vault.dart';
+import 'package:private_vault/domain/folder_rules.dart';
+import 'package:private_vault/domain/trash_rules.dart';
+import 'package:private_vault/domain/vault_models.dart';
+import 'package:private_vault/features/library/library_controller.dart';
+
+void main() {
+  final item = VaultItemRecord(
+    id: 'item-1',
+    category: MediaCategory.photo,
+    folderId: 'folder-1',
+    displayName: '旅行.jpg',
+    uti: 'public.jpeg',
+    sizeBytes: 5,
+    plaintextSha256Hex: List.filled(64, 'a').join(),
+    blobId: 'blob-1',
+    thumbnailBlobId: null,
+    keyEpoch: 1,
+    importedAtUtcMs: 3000,
+  );
+
+  test('文件夹移到回收站后可恢复，并能序列化往返', () {
+    var library = VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000);
+    library = FolderRules.createFolder(
+      library,
+      id: 'folder-1',
+      category: MediaCategory.photo,
+      name: '旅行',
+      nowMs: 2000,
+    );
+    library = library.copyWith(items: [item], revision: library.revision + 1);
+    final encoded = jsonEncode(library.toJson());
+    final decoded = LibraryIndex.fromJson(jsonDecode(encoded) as Map<String, Object?>);
+    expect(decoded.items.single.id, 'item-1');
+
+    final result = FolderRules.deleteFolder(
+      decoded,
+      VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+      folderId: 'folder-1',
+      mode: FolderDeleteMode.moveToTrash,
+      nowMs: 5000,
+    );
+    expect(result.library.items, isEmpty);
+    expect(result.trash.items.single.item.id, 'item-1');
+
+    final restored = TrashRules.restore(result.library, result.trash, itemId: 'item-1');
+    expect(restored.library.items.single.folderId, 'default-photo');
+    expect(restored.trash.items, isEmpty);
+  });
+
+  test('回收站按保留天数清理，永久保留不会删除', () {
+    final trash = TrashIndex(
+      vaultId: 'vault-test',
+      revision: 1,
+      items: [TrashItemRecord(item: item, deletedAtUtcMs: 1000)],
+    );
+    final never = TrashRules.purgeExpired(
+      trash,
+      retention: TrashRetention.forever,
+      nowMs: 1000 + 365 * TrashRules.dayMs,
+    );
+    expect(never.removed, isEmpty);
+    expect(never.trash.items, hasLength(1));
+    final expired = TrashRules.purgeExpired(
+      trash,
+      retention: TrashRetention.days30,
+      nowMs: 1000 + 31 * TrashRules.dayMs,
+    );
+    expect(expired.removed.single.id, 'item-1');
+    expect(expired.trash.items, isEmpty);
+  });
+
+  test('控制器拒绝未解锁回收站时的单条删除，解锁后可恢复', () {
+    final single = VaultItemRecord(
+      id: 'item-2', category: MediaCategory.photo, folderId: 'default-photo',
+      displayName: '海边.jpg', uti: 'public.jpeg', sizeBytes: 5,
+      plaintextSha256Hex: List.filled(64, 'b').join(), blobId: 'blob-2',
+      thumbnailBlobId: null, keyEpoch: 1, importedAtUtcMs: 3000,
+    );
+    final library = VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000)
+        .copyWith(items: [single], revision: 2);
+    final controller = LibraryController(
+      library: library,
+      trash: VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+    );
+    expect(controller.deleteItem(itemId: 'item-2', nowMs: 5000), isFalse);
+    expect(controller.library.items, hasLength(1));
+    controller.enableTrash();
+    expect(controller.deleteItem(itemId: 'item-2', nowMs: 5000), isTrue);
+    expect(controller.library.items, isEmpty);
+    expect(controller.trash.items.single.deletedAtUtcMs, 5000);
+    expect(controller.restoreTrashItem('item-2'), isTrue);
+    expect(controller.library.items.single.id, 'item-2');
+    controller.dispose();
+  });
+
+  test('单条永久删除返回被删条目，不存在时给出错误', () {
+    final single = VaultItemRecord(
+      id: 'item-3', category: MediaCategory.photo, folderId: 'default-photo',
+      displayName: '山顶.jpg', uti: 'public.jpeg', sizeBytes: 5,
+      plaintextSha256Hex: List.filled(64, 'c').join(), blobId: 'blob-3',
+      thumbnailBlobId: null, keyEpoch: 1, importedAtUtcMs: 3000,
+    );
+    final controller = LibraryController(
+      library: VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000)
+          .copyWith(items: [single], revision: 2),
+      trash: VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+    );
+    controller.enableTrash();
+    expect(controller.deleteItem(itemId: 'item-3', nowMs: 5000), isTrue);
+    final removed = controller.purgeTrashItem('item-3');
+    expect(removed?.id, 'item-3');
+    expect(controller.trash.items, isEmpty);
+    expect(controller.purgeTrashItem('item-3'), isNull);
+    expect(controller.error, isNotNull);
+    controller.dispose();
+  });
+}
