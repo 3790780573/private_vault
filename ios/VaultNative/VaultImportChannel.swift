@@ -139,8 +139,9 @@ final class VaultImportChannel {
                 }
                 return
             }
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
             PHPhotoLibrary.shared().performChanges({
-                PHAssetChangeRequest.deleteAssets(withIDs: identifiers)
+                PHAssetChangeRequest.deleteAssets(assets)
             }) { success, _ in
                 DispatchQueue.main.async {
                     if success {

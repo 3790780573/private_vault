@@ -54,7 +54,7 @@ final class VaultChannelHandler {
                 result(nil)
             case "vault.plan.discard":
                 let id = try planId(args)
-                requireVault().discardPlan(planId: id)
+                try requireVault().discardPlan(planId: id)
                 pendingMaterials.removeValue(forKey: id)
                 result(nil)
             case "vault.unlock.secret":
