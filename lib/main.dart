@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/vault_preferences_store.dart';
@@ -18,7 +19,6 @@ class PrivateVaultApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF7C8CFF);
     return ValueListenableBuilder<VaultPreferences>(
       valueListenable: VaultPreferencesStore.changes,
       builder: (context, preferences, _) => MaterialApp(
@@ -28,14 +28,9 @@ class PrivateVaultApp extends StatelessWidget {
           AppearanceMode.system => ThemeMode.system,
           AppearanceMode.dark => ThemeMode.dark,
         },
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
-        ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
-        ),
+        scrollBehavior: const CupertinoScrollBehavior(),
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
         locale: const Locale('zh', 'CN'),
         supportedLocales: const [Locale('zh', 'CN')],
         localizationsDelegates: const [
@@ -48,6 +43,25 @@ class PrivateVaultApp extends StatelessWidget {
           child: VaultStartGate(bridge: bridge),
         ),
       ),
+    );
+  }
+
+  ThemeData _theme(Brightness brightness) {
+    final light = brightness == Brightness.light;
+    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF8E8E93), brightness: brightness).copyWith(
+      primary: light ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
+      onPrimary: light ? Colors.white : Colors.black,
+      surface: light ? Colors.white : const Color(0xFF1C1C1E),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: light ? const Color(0xFFF2F2F7) : Colors.black,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      }),
     );
   }
 }

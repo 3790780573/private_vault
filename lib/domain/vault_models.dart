@@ -120,6 +120,21 @@ enum AppearanceMode {
   }
 }
 
+enum LibraryLayout {
+  grid('grid'),
+  list('list');
+
+  const LibraryLayout(this.wire);
+  final String wire;
+
+  static LibraryLayout fromWire(Object? value) {
+    for (final candidate in values) {
+      if (candidate.wire == value) return candidate;
+    }
+    throw FormatException('Unknown library layout: $value');
+  }
+}
+
 enum TrashRetention {
   days7('days7', 7),
   days30('days30', 30),
@@ -476,6 +491,7 @@ class VaultPreferences {
     this.screenshotNoticeEnabled = true,
     this.backgroundPrivacyCoverEnabled = true,
     this.deleteOriginalsAfterImport = false,
+    this.libraryLayout = LibraryLayout.grid,
   });
 
   final UnlockMethod unlockMethod;
@@ -484,6 +500,7 @@ class VaultPreferences {
   final bool screenshotNoticeEnabled;
   final bool backgroundPrivacyCoverEnabled;
   final bool deleteOriginalsAfterImport;
+  final LibraryLayout libraryLayout;
 
   VaultPreferences copyWith({
     UnlockMethod? unlockMethod,
@@ -492,6 +509,7 @@ class VaultPreferences {
     bool? screenshotNoticeEnabled,
     bool? backgroundPrivacyCoverEnabled,
     bool? deleteOriginalsAfterImport,
+    LibraryLayout? libraryLayout,
   }) {
     return VaultPreferences(
       unlockMethod: unlockMethod ?? this.unlockMethod,
@@ -503,6 +521,7 @@ class VaultPreferences {
           backgroundPrivacyCoverEnabled ?? this.backgroundPrivacyCoverEnabled,
       deleteOriginalsAfterImport:
           deleteOriginalsAfterImport ?? this.deleteOriginalsAfterImport,
+      libraryLayout: libraryLayout ?? this.libraryLayout,
     );
   }
 
@@ -513,6 +532,7 @@ class VaultPreferences {
     'screenshot_notice_enabled': screenshotNoticeEnabled,
     'background_privacy_cover_enabled': backgroundPrivacyCoverEnabled,
     'delete_originals_after_import': deleteOriginalsAfterImport,
+    'library_layout': libraryLayout.wire,
   };
 
   factory VaultPreferences.fromJson(Map<String, Object?> json) {
@@ -529,6 +549,9 @@ class VaultPreferences {
         json,
         'delete_originals_after_import',
       ),
+      libraryLayout: json['library_layout'] == null
+          ? LibraryLayout.grid
+          : LibraryLayout.fromWire(json['library_layout']),
     );
   }
 }

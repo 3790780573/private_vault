@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../../core/vault_blob_bridge.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_preferences_store.dart';
@@ -7,7 +8,8 @@ import '../backup/backup_center_page.dart';
 import '../backup/backup_import_page.dart';
 import '../library/library_controller.dart';
 import 'vault_rekey_page.dart';
-import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_secondary_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.bridge, required this.controller, this.onTapItem});
@@ -40,18 +42,13 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _pickRetention() async {
-    final selected = await showDialog<TrashRetention>(
-      context: context,
-      builder: (dialogContext) => VaultGlassDialog(
-        title: Text('回收站保留天数', style: Theme.of(dialogContext).textTheme.titleLarge),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final retention in TrashRetention.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, retention),
-              child: Text(_retentionLabel(retention)),
-            ),
-        ]),
-        actions: const [],
+    final selected = await Navigator.of(context).push<TrashRetention>(
+      MaterialPageRoute(
+        builder: (_) => VaultChoicePage<TrashRetention>(
+          title: '回收站保留天数',
+          current: _retention,
+          options: [for (final retention in TrashRetention.values) VaultChoiceOption(value: retention, label: _retentionLabel(retention))],
+        ),
       ),
     );
     if (selected == null || !mounted) return;
@@ -116,18 +113,13 @@ class _SettingsPageState extends State<SettingsPage> {
   };
 
   Future<void> _pickAppearance() async {
-    final selected = await showDialog<AppearanceMode>(
-      context: context,
-      builder: (dialogContext) => VaultGlassDialog(
-        title: Text('外观', style: Theme.of(dialogContext).textTheme.titleLarge),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final mode in AppearanceMode.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, mode),
-              child: Text(_appearanceLabel(mode)),
-            ),
-        ]),
-        actions: const [],
+    final selected = await Navigator.of(context).push<AppearanceMode>(
+      MaterialPageRoute(
+        builder: (_) => VaultChoicePage<AppearanceMode>(
+          title: '外观',
+          current: _settings.appearance,
+          options: [for (final mode in AppearanceMode.values) VaultChoiceOption(value: mode, label: _appearanceLabel(mode))],
+        ),
       ),
     );
     if (selected == null || !mounted) return;
@@ -135,28 +127,56 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showImportStorage() async {
-    var value = _settings.deleteOriginalsAfterImport;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => VaultGlassDialog(
-          title: Text('导入与存储', style: Theme.of(context).textTheme.titleLarge),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('从相册导入时，可选择是否删除系统相册原件。开启后会在导入成功并写入主库后自动删除，不再每次询问。'),
-            SwitchListTile(
-              title: const Text('导入成功后自动删除相册原件'),
-              value: value,
-              onChanged: (next) => setDialogState(() => value = next),
-            ),
-          ]),
-          actions: [
-            VaultGlassButton(label: '保存', onPressed: () => Navigator.pop(dialogContext, value)),
-          ],
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (pageContext) => VaultSecondaryPage(
+          title: '导入与存储',
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 4, 4, 12),
+                child: Text('从相册导入时，可选择是否删除系统相册原件。开启后会在导入成功并写入主库后自动删除，不再每次询问。'),
+              ),
+              VaultGlassSurface(
+                kind: 'card',
+                child: ListTile(
+                  title: const Text('导入成功后自动删除相册原件'),
+                  trailing: CupertinoSwitch(
+                    value: _settings.deleteOriginalsAfterImport,
+                    onChanged: (next) => Navigator.pop(pageContext, next),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
     if (result == null || !mounted) return;
     await _saveSettings(_settings.copyWith(deleteOriginalsAfterImport: result));
+  }
+
+  String _layoutLabel(LibraryLayout layout) => switch (layout) {
+    LibraryLayout.grid => '苹果相册风格',
+    LibraryLayout.list => '一排一排列表风格',
+  };
+
+  Future<void> _pickLayout() async {
+    final selected = await Navigator.of(context).push<LibraryLayout>(
+      MaterialPageRoute(
+        builder: (_) => VaultChoicePage<LibraryLayout>(
+          title: '相册排版',
+          current: _settings.libraryLayout,
+          options: const [
+            VaultChoiceOption(value: LibraryLayout.grid, label: '苹果相册风格', subtitle: '紧凑网格，缩略图铺满'),
+            VaultChoiceOption(value: LibraryLayout.list, label: '一排一排列表风格', subtitle: '每行大缩略图加信息'),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await _saveSettings(_settings.copyWith(libraryLayout: selected));
   }
 
   VaultItemRecord _withoutThumbnail(VaultItemRecord item) => VaultItemRecord(
@@ -197,14 +217,15 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showAbout() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => VaultGlassDialog(
-        title: Text('关于暗匣', style: Theme.of(dialogContext).textTheme.titleLarge),
-        content: const Text('暗匣·私密相册\n版本 1.0.0\n\n本地加密的私密相册与文件保险库。'),
-        actions: [
-          VaultGlassButton(label: '关闭', onPressed: () => Navigator.pop(dialogContext)),
-        ],
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const VaultSecondaryPage(
+          title: '关于暗匣',
+          child: Padding(
+            padding: EdgeInsets.all(28),
+            child: Text('暗匣·私密相册\n版本 1.0.0\n\n本地加密的私密相册与文件保险库。'),
+          ),
+        ),
       ),
     );
   }
@@ -261,34 +282,67 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    Widget group(List<Widget> rows) => VaultGlassSurface(
+      kind: 'card',
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(children: rows),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(
+        title: const Text('设置'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        forceMaterialTransparency: true,
+      ),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
           _header('安全与解锁'),
-          _tile('change_master_password', '修改主密码', icon: Icons.password_rounded, onTap: () => _openRekey(context)),
-          _tile('unlock_credentials', '解锁方式与密码', icon: Icons.lock_outline_rounded, onTap: () => _openRekey(context)),
-          _tile('recovery_key', '恢复密钥', icon: Icons.key_rounded, onTap: () => _openRekey(context)),
+          group([
+            _tile('change_master_password', '修改主密码', icon: Icons.password_rounded, onTap: () => _openRekey(context)),
+            _tile('unlock_credentials', '解锁方式与密码', icon: Icons.lock_outline_rounded, onTap: () => _openRekey(context)),
+            _tile('recovery_key', '恢复密钥', icon: Icons.key_rounded, onTap: () => _openRekey(context)),
+          ]),
           _header('导入与存储'),
-          _tile('import_storage', '导入与存储', icon: Icons.folder_outlined, onTap: _showImportStorage),
+          group([
+            _tile('import_storage', '导入与存储', icon: Icons.folder_outlined, onTap: _showImportStorage),
+          ]),
           _header('回收站'),
-          _tile('trash_retention', '回收站保留天数', subtitle: _retentionLabel(_retention), icon: Icons.delete_outline_rounded, onTap: _pickRetention),
+          group([
+            _tile('trash_retention', '回收站保留天数', subtitle: _retentionLabel(_retention), icon: Icons.delete_outline_rounded, onTap: _pickRetention),
+          ]),
           _header('隐私与显示'),
-          SwitchListTile(secondary: const Icon(Icons.screenshot_monitor_outlined), title: const Text('截屏提示'),
-            value: _settings.screenshotNoticeEnabled,
-            onChanged: (value) => _saveSettings(_settings.copyWith(screenshotNoticeEnabled: value))),
-          SwitchListTile(secondary: const Icon(Icons.blur_on_rounded), title: const Text('切后台模糊'),
-            value: _settings.backgroundPrivacyCoverEnabled,
-            onChanged: (value) => _saveSettings(_settings.copyWith(backgroundPrivacyCoverEnabled: value))),
-          _tile('appearance', '外观', subtitle: _appearanceLabel(_settings.appearance), icon: Icons.brightness_6_outlined, onTap: _pickAppearance),
+          group([
+            ListTile(
+              leading: const Icon(Icons.screenshot_monitor_outlined),
+              title: const Text('截屏提示'),
+              trailing: CupertinoSwitch(
+                value: _settings.screenshotNoticeEnabled,
+                onChanged: (value) => _saveSettings(_settings.copyWith(screenshotNoticeEnabled: value)),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.blur_on_rounded),
+              title: const Text('切后台模糊'),
+              trailing: CupertinoSwitch(
+                value: _settings.backgroundPrivacyCoverEnabled,
+                onChanged: (value) => _saveSettings(_settings.copyWith(backgroundPrivacyCoverEnabled: value)),
+              ),
+            ),
+            _tile('appearance', '外观', subtitle: _appearanceLabel(_settings.appearance), icon: Icons.brightness_6_outlined, onTap: _pickAppearance),
+            _tile('layout', '相册排版', subtitle: _layoutLabel(_settings.libraryLayout), icon: Icons.grid_view_rounded, onTap: _pickLayout),
+          ]),
           _header('关于与维护'),
-          _tile('signature', '签名剩余时间', subtitle: _signatureLabel, icon: Icons.verified_user_outlined),
-          _tile('backup_export', '导出加密备份', icon: Icons.ios_share_rounded,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
-          _tile('backup_import', '从备份导入', icon: Icons.settings_backup_restore_rounded,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
-          _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
-          _tile('about', '关于暗匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
+          group([
+            _tile('signature', '签名剩余时间', subtitle: _signatureLabel, icon: Icons.verified_user_outlined),
+            _tile('backup_export', '导出加密备份', icon: Icons.ios_share_rounded,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
+            _tile('backup_import', '从备份导入', icon: Icons.settings_backup_restore_rounded,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
+            _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
+            _tile('about', '关于暗匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
+          ]),
         ],
       ),
     );

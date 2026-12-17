@@ -122,14 +122,29 @@ class LibraryPage extends StatelessWidget {
               child: Text(controller.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           Expanded(
-            child: items.isEmpty
-                ? const Center(child: Text('这里还没有内容'))
-                : GridView.builder(
-                    padding: const EdgeInsets.all(8),
+            child: ValueListenableBuilder<VaultPreferences>(
+              valueListenable: VaultPreferencesStore.changes,
+              builder: (context, preferences, _) {
+                if (items.isEmpty) return const Center(child: Text('这里还没有内容'));
+                if (preferences.libraryLayout == LibraryLayout.list) {
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
                     itemCount: items.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1),
-                    itemBuilder: (context, index) => _ItemTile(item: items[index], onTap: () => _open(context, items[index]), onLongPress: () => _deleteItem(context, items[index])),
-                  ),
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      return _ListItemTile(item: item, onTap: () => _open(context, item), onLongPress: () => _deleteItem(context, item));
+                    },
+                  );
+                }
+                return GridView.builder(
+                  padding: const EdgeInsets.all(8),
+                  itemCount: items.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1),
+                  itemBuilder: (context, index) => _ItemTile(item: items[index], onTap: () => _open(context, items[index]), onLongPress: () => _deleteItem(context, items[index])),
+                );
+              },
+            ),
           ),
         ])),
         floatingActionButton: VaultGlassButton(onPressed: onImport, icon: Icons.add_rounded, label: '导入'),
@@ -170,6 +185,45 @@ class _ItemTile extends StatelessWidget {
         onLongPress: onLongPress,
         child: VaultThumbnailImage(item: item),
       ),
+    );
+  }
+}
+
+class _ListItemTile extends StatelessWidget {
+  const _ListItemTile({required this.item, required this.onTap, required this.onLongPress});
+  final VaultItemRecord item;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  String get _date {
+    final date = DateTime.fromMillisecondsSinceEpoch(item.importedAtUtcMs).toLocal();
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 92,
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 92,
+            height: 92,
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, onLongPress: onLongPress, child: VaultThumbnailImage(item: item)),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+            const SizedBox(height: 4),
+            Text('${item.category.name == 'photo' ? '照片' : item.category.name == 'video' ? '视频' : '文件'} · $_date', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+        IconButton(tooltip: '更多操作', onPressed: onLongPress, icon: const Icon(Icons.more_horiz_rounded)),
+      ]),
     );
   }
 }
