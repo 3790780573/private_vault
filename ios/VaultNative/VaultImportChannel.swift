@@ -30,6 +30,7 @@ final class VaultImportChannel {
         }
     }
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        let args = (call.arguments as? [String: Any]) ?? [:]
         guard VaultSessionStore.shared.currentMaterial() != nil else {
             result(FlutterError(code: "not_unlocked", message: "Session is locked", details: nil))
             return
@@ -53,18 +54,19 @@ final class VaultImportChannel {
             photosPicker = picker
             picker.onPicked = { [weak self] files in self?.finishPhotos(files) }
             picker.onFailed = { [weak self] _ in self?.fail("import_failed") }
-            presenter.present(picker.makeController(), animated: true)
+            presentPicker(picker.makeController(), from: presenter)
         case "import.pickFiles":
             let picker = VaultDocumentPicker(stagingDirectory: root.appendingPathComponent("staging/picked", isDirectory: true))
             documentPicker = picker
             picker.onPicked = { [weak self] files in self?.finishDocuments(files) }
             picker.onFailed = { [weak self] _ in self?.fail("import_failed") }
-            presenter.present(picker.makeController(), animated: true)
+            presentPicker(picker.makeController(darkMode: args["darkMode"] as? Bool), from: presenter)
         default:
             fail("unsupported")
         }
     }
     private func finishPhotos(_ files: [VaultPickedPhotoFile]) {
+        guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
         let batch = files.first?.url.deletingLastPathComponent()
         var output = [[String: Any]]()
@@ -88,6 +90,7 @@ final class VaultImportChannel {
         }
     }
     private func finishDocuments(_ files: [VaultPickedDocumentFile]) {
+        guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
         let batch = files.first?.url.deletingLastPathComponent()
         var output = [[String: Any]]()
@@ -174,5 +177,24 @@ final class VaultImportChannel {
         var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController
         while let next = top?.presentedViewController { top = next }
         return top
+    }
+
+    private func presentPicker(_ controller: UIViewController, from fallback: UIViewController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self = self, self.pending != nil,
+                  VaultSessionStore.shared.currentMaterial() != nil,
+                  UIApplication.shared.applicationState == .active else {
+                self?.fail("picker_unavailable")
+                return
+            }
+            let top = self.topViewController() ?? fallback
+            guard top.viewIfLoaded?.window != nil,
+                  !top.isBeingPresented, !top.isBeingDismissed,
+                  top.presentedViewController == nil else {
+                self.fail("picker_unavailable")
+                return
+            }
+            top.present(controller, animated: true)
+        }
     }
 }

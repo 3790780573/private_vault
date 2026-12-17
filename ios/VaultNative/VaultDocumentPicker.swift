@@ -18,13 +18,19 @@ final class VaultDocumentPicker: NSObject, UIDocumentPickerDelegate {
         super.init()
     }
 
-    func makeController() -> UIDocumentPickerViewController {
+    func makeController(darkMode: Bool? = nil) -> UIDocumentPickerViewController {
+        let types: [UTType] = [.pdf, .plainText, .text, .image, .data]
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [UTType.item],
+            forOpeningContentTypes: types,
             asCopy: true
         )
         picker.delegate = self
         picker.allowsMultipleSelection = true
+        picker.shouldShowFileExtensions = true
+        if let darkMode = darkMode {
+            picker.overrideUserInterfaceStyle = darkMode ? .dark : .light
+        }
+        picker.view.backgroundColor = .systemBackground
         return picker
     }
 
@@ -32,6 +38,7 @@ final class VaultDocumentPicker: NSObject, UIDocumentPickerDelegate {
         _ controller: UIDocumentPickerViewController,
         didPickDocumentsAt urls: [URL]
     ) {
+        controller.dismiss(animated: true)
         guard !urls.isEmpty else {
             onPicked?([])
             return
@@ -63,6 +70,7 @@ final class VaultDocumentPicker: NSObject, UIDocumentPickerDelegate {
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        controller.dismiss(animated: true)
         onPicked?([])
     }
 }

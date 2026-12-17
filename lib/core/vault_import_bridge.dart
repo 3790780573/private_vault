@@ -112,7 +112,8 @@ class VaultImportBridge {
   final MethodChannel _channel;
 
   Future<List<VaultImportedMedia>> pickPhotos() => _pick('import.pickPhotos');
-  Future<List<VaultImportedMedia>> pickFiles() => _pick('import.pickFiles');
+  Future<List<VaultImportedMedia>> pickFiles({bool? darkMode}) =>
+      _pick('import.pickFiles', darkMode == null ? null : {'darkMode': darkMode});
 
   Future<int> deleteOriginals(Iterable<String> assetIdentifiers) async {
     final ids = assetIdentifiers.toList(growable: false);
@@ -130,9 +131,9 @@ class VaultImportBridge {
     }
   }
 
-  Future<List<VaultImportedMedia>> _pick(String method) async {
+  Future<List<VaultImportedMedia>> _pick(String method, [Map<String, Object?>? args]) async {
     try {
-      final raw = await _channel.invokeMethod<Object?>(method);
+      final raw = await _channel.invokeMethod<Object?>(method, args);
       if (raw == null) return const [];
       if (raw is! List) throw const FormatException('导入结果格式无效');
       return [
