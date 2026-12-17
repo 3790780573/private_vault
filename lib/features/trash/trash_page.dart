@@ -138,26 +138,7 @@ class _TrashPageState extends State<TrashPage> {
       _toast(result.failed > 0 ? '记录已删除，但有 ${result.failed} 个密文文件清理失败' : success);
     } catch (_) { _toast('记录已删除，但密文文件清理失败'); }
   }
-  Future<bool> _confirmPermanent({required String title, required String message, required String confirmLabel}) async {
-    final ok = await showVaultDialog<bool>(
-      context: context,
-      builder: (dialogContext) => VaultGlassDialog(
-        title: Text(title, style: Theme.of(dialogContext).textTheme.titleLarge),
-        content: Text(message, textAlign: TextAlign.center),
-        actions: [
-          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
-          VaultGlassButton(label: confirmLabel, onPressed: () => Navigator.pop(dialogContext, true)),
-        ],
-      ),
-    );
-    return ok == true;
-  }
   Future<void> _purge(VaultItemRecord item) async {
-    final ok = await _confirmPermanent(
-      title: '永久删除这一项？',
-      message: '“${item.displayName}”将被永久删除，无法恢复。', confirmLabel: '永久删除',
-    );
-    if (!ok || !mounted) return;
     final removed = widget.controller.purgeTrashItem(item.id);
     if (removed == null) { _toast(widget.controller.error ?? '删除失败'); return; }
     await _deleteBlobs([removed], '已永久删除 1 项');
@@ -165,11 +146,6 @@ class _TrashPageState extends State<TrashPage> {
   Future<void> _purgeSelected() async {
     final entries = widget.controller.trash.items.where((entry) => _selected.contains(entry.item.id)).toList();
     if (entries.isEmpty) return;
-    final ok = await _confirmPermanent(
-      title: '永久删除所选内容？',
-      message: '将永久删除选中的 ${entries.length} 项内容，且无法恢复。', confirmLabel: '永久删除',
-    );
-    if (!ok || !mounted) return;
     final removed = widget.controller.purgeTrashItems(entries.map((entry) => entry.item.id));
     if (!mounted) return;
     setState(_selected.clear);
@@ -178,11 +154,6 @@ class _TrashPageState extends State<TrashPage> {
   }
   Future<void> _clear() async {
     if (widget.controller.trash.items.isEmpty) return;
-    final ok = await _confirmPermanent(
-      title: '清空回收站？',
-      message: '这将永久删除回收站内的全部内容，且无法恢复。', confirmLabel: '确认清空',
-    );
-    if (!ok || !mounted) return;
     final removed = widget.controller.clearTrash();
     if (widget.controller.error != null) { _toast(widget.controller.error!); return; }
     if (!mounted) return;

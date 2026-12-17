@@ -102,22 +102,11 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
   Future<void> _deleteItem(BuildContext context, VaultItemRecord item) async {
-    final ok = await showVaultDialog<bool>(
-      context: context,
-      builder: (dialogContext) => VaultGlassDialog(
-        title: Text('移到回收站？', style: Theme.of(dialogContext).textTheme.titleLarge),
-        content: Text('“${item.displayName}”会移到回收站，之后可以在回收站恢复。'),
-        actions: [
-          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
-          VaultGlassButton(label: '移到回收站', onPressed: () => Navigator.pop(dialogContext, true)),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
     final moved = controller.deleteItem(itemId: item.id, nowMs: DateTime.now().millisecondsSinceEpoch);
-    if (!moved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(controller.error ?? '删除失败')));
-    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(moved ? '已移到回收站' : (controller.error ?? '删除失败'))),
+    );
   }
   void _toggleSelection(String itemId) {
     setState(() {
