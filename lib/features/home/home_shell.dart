@@ -24,9 +24,15 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
   int _index = 0;
   final Set<String> _notified = {};
+  late final AnimationController _tabPosition = AnimationController.unbounded(vsync: this, value: 0);
+
+  static final SpringDescription _tabSpring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 360),
+    bounce: 0.12,
+  );
 
   @override
   void initState() {
@@ -38,7 +44,22 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.backup?.removeListener(_onBackup);
+    _tabPosition.dispose();
     super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (_index == index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _index = index);
+    _tabPosition.animateWith(SpringSimulation(
+      _tabSpring,
+      _tabPosition.value,
+      index.toDouble(),
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
   }
 
   void _onBackup() {
@@ -65,6 +86,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -75,12 +97,46 @@ class _HomeShellState extends State<HomeShell> {
         minimum: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: VaultGlassSurface(
           kind: 'capsule',
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          child: Row(children: [
-            _tabItem(0, Icons.photo_library_outlined, Icons.photo_library_rounded, '库'),
-            _tabItem(1, Icons.delete_outline_rounded, Icons.delete_rounded, '回收站'),
-            _tabItem(2, Icons.settings_outlined, Icons.settings_rounded, '设置'),
-          ]),
+          padding: const EdgeInsets.all(4),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tabWidth = constraints.maxWidth / 3;
+              return SizedBox(
+                height: 52,
+                child: Stack(children: [
+                  AnimatedBuilder(
+                    animation: _tabPosition,
+                    builder: (context, _) {
+                      final position = _tabPosition.value.clamp(0.0, 2.0);
+                      return Positioned(
+                        left: tabWidth * position + 2,
+                        top: 2,
+                        bottom: 2,
+                        width: tabWidth - 4,
+                        child: IgnorePointer(
+                          child: VaultGlassSurface(
+                            kind: 'capsule',
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withAlpha(18),
+                                borderRadius: BorderRadius.circular(26),
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Row(children: [
+                    _tabItem(0, Icons.photo_library_outlined, Icons.photo_library_rounded, '库'),
+                    _tabItem(1, Icons.delete_outline_rounded, Icons.delete_rounded, '回收站'),
+                    _tabItem(2, Icons.settings_outlined, Icons.settings_rounded, '设置'),
+                  ]),
+                ]),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -92,11 +148,7 @@ class _HomeShellState extends State<HomeShell> {
       selectedIcon: selectedIcon,
       label: label,
       selected: _index == index,
-      onTap: () {
-        if (_index == index) return;
-        HapticFeedback.selectionClick();
-        setState(() => _index = index);
-      },
+      onTap: () => _selectTab(index),
     );
   }
 }
@@ -169,10 +221,6 @@ class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProvide
               final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
               return Container(
                 padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: BoxDecoration(
-                  color: Color.lerp(Colors.transparent, scheme.primary.withAlpha(28), t),
-                  borderRadius: BorderRadius.circular(20),
-                ),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Transform.scale(
                     scale: 1.0 + 0.04 * t,
