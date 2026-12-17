@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/widgets/vault_secondary_page.dart';
 
 class BackupPage extends StatelessWidget {
   const BackupPage({
@@ -40,9 +41,9 @@ class BackupPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('加密备份')),
-      body: ListView(
+    return VaultSecondaryPage(
+      title: '加密备份',
+      child: ListView(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),

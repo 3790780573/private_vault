@@ -55,9 +55,9 @@ final class VaultPrivacyNoticeChannel {
         let message: String
         switch kind {
         case "screenshot":
-            message = "已检测到截屏。截屏图片由系统保存，不在暗匣的加密保护范围内，请注意隐私。"
+            message = "已检测到截屏。截屏图片由系统保存，不在相匣的加密保护范围内，请注意隐私。"
         case "recordingStarted":
-            message = "已检测到屏幕录制。录制内容不在暗匣的加密保护范围内，请注意隐私。"
+            message = "已检测到屏幕录制。录制内容不在相匣的加密保护范围内，请注意隐私。"
         default:
             return
         }

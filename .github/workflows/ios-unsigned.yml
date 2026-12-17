@@ -25,6 +25,7 @@ jobs:
       - name: Verify Apple toolchain
         run: |
           xcodebuild -version
+          xcodebuild -version | grep -q "Xcode 26"
           xcodebuild -showsdks
           xcodebuild -showsdks | grep -q "iphoneos26"
           xcode-select -p
@@ -35,7 +36,7 @@ jobs:
           flutter pub get
       - name: Analyze and test
         run: |
-          flutter analyze --no-fatal-infos
+          flutter analyze --no-pub --no-fatal-infos
           flutter test
       - name: Build unsigned app
         run: flutter build ios --release --no-codesign
