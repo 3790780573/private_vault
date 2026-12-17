@@ -74,6 +74,9 @@ final class VaultChannelHandler {
                 try guardEngine.beginNewVaultAfterWipe()
                 clearSensitiveState()
                 result(nil)
+            case "session.lock":
+                clearSensitiveState()
+                result(nil)
             case "vault.emergencyWipe.trigger":
                 guard try guardEngine.currentPhase() == .normal else { throw BootstrapGuardError.invalidTransition }
                 let clock = VaultSystemBootstrapClock.current()

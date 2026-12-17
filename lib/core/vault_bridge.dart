@@ -150,6 +150,8 @@ class VaultBridge {
   Future<void> beginNewVaultAfterWipe() =>
       _invoke<Object?>('guard.beginNewVault');
 
+  Future<void> lockSession() => _invoke<Object?>('session.lock');
+
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     try {
       return await _channel.invokeMethod<T>(method, args);

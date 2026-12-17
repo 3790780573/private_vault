@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_blob_bridge.dart';
@@ -32,7 +34,8 @@ class VaultStartGate extends StatefulWidget {
   @override
   State<VaultStartGate> createState() => _VaultStartGateState();
 }
-class _VaultStartGateState extends State<VaultStartGate> {
+class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObserver {
+  static const _autoLockAfter = Duration(minutes: 2);
   GuardPhase? _phase;
   bool? _hasVault;
   Object? _error;
@@ -42,16 +45,43 @@ class _VaultStartGateState extends State<VaultStartGate> {
   final VaultBlobBridge _blobs = VaultBlobBridge();
   final LibraryImportCoordinator _importer = LibraryImportCoordinator();
   late final VaultBackupController _backup;
+  Timer? _idleTimer;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointerEvent);
     _backup = VaultBackupController(auth: widget.bridge);
     _load();
   }
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointerEvent);
+    _idleTimer?.cancel();
     _backup.dispose();
     super.dispose();
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      _lockNow();
+    }
+  }
+  void _armIdleTimer() {
+    _idleTimer?.cancel();
+    if (!_unlocked) return;
+    _idleTimer = Timer(_autoLockAfter, _lockNow);
+  }
+  void _onPointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent && _unlocked) _armIdleTimer();
+  }
+  void _lockNow() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    if (!_unlocked && _controller == null) return;
+    if (mounted) setState(() { _unlocked = false; _controller = null; });
+    widget.bridge.lockSession().catchError((Object _) {});
   }
   Future<void> _load() async {
     try {
@@ -81,6 +111,7 @@ class _VaultStartGateState extends State<VaultStartGate> {
       if (loaded == null) _data.saveLibrary(controller.library).ignore();
       if (!mounted) return;
       setState(() { _unlocked = true; _controller = controller; _error = null; });
+      _armIdleTimer();
       _backup.onUnlocked();
       _backfillThumbnails(controller);
       widget.onUnlocked?.call();
