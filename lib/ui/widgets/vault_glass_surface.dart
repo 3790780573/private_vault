@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class VaultGlassSurface extends StatelessWidget {
   const VaultGlassSurface({
@@ -16,7 +15,15 @@ class VaultGlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final AlignmentGeometry alignment;
 
-  static const String viewType = 'private_vault/liquid_glass';
+  static const String cardViewType = 'private_vault/liquid_glass_card';
+  static const String capsuleViewType = 'private_vault/liquid_glass_capsule';
+  static const String circleViewType = 'private_vault/liquid_glass_circle';
+
+  String get _viewType => switch (kind) {
+    'card' => cardViewType,
+    'circle' => circleViewType,
+    _ => capsuleViewType,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +34,7 @@ class VaultGlassSurface extends StatelessWidget {
       children: [
         Positioned.fill(
           child: UiKitView(
-            viewType: viewType,
-            creationParams: {'kind': kind},
-            creationParamsCodec: const StandardMessageCodec(),
+            viewType: _viewType,
             gestureRecognizers: const {},
           ),
         ),

@@ -8,7 +8,7 @@ private struct VaultGlassSurface: View {
 
     var body: some View {
         let shape: AnyShape = switch kind {
-        case "card": AnyShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        case "card": AnyShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         case "circle": AnyShape(Circle())
         default: AnyShape(Capsule())
         }
@@ -20,12 +20,12 @@ private struct VaultGlassSurface: View {
 
 final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
     private let root = UIView()
-    private var host: UIViewController?
+    private let kind: String
+    private var host: UIHostingController?
 
-    init(frame: CGRect, arguments: Any?) {
+    init(frame: CGRect, kind: String) {
+        self.kind = kind
         super.init()
-        let params = arguments as? [String: Any] ?? [:]
-        let kind = params["kind"] as? String ?? "capsule"
         root.frame = frame
         root.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         root.backgroundColor = .clear
@@ -53,10 +53,10 @@ final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
 }
 
 final class VaultLiquidGlassViewFactory: NSObject, FlutterPlatformViewFactory {
-    private let messenger: FlutterBinaryMessenger
+    private let kind: String
 
-    init(messenger: FlutterBinaryMessenger) {
-        self.messenger = messenger
+    init(kind: String) {
+        self.kind = kind
         super.init()
     }
 
@@ -65,7 +65,7 @@ final class VaultLiquidGlassViewFactory: NSObject, FlutterPlatformViewFactory {
         viewIdentifier viewId: Int64,
         arguments args: Any?
     ) -> FlutterPlatformView {
-        VaultLiquidGlassView(frame: frame, arguments: args)
+        VaultLiquidGlassView(frame: frame, kind: kind)
     }
 
     func createArgsCodec() -> FlutterMessageCodec & FlutterStandardMessageCodec {

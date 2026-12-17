@@ -26,10 +26,12 @@ import UIKit
 
         GeneratedPluginRegistrant.register(with: self)
         if let registrar = self.registrar(forPlugin: "VaultLiquidGlassView") {
-            registrar.register(
-                VaultLiquidGlassViewFactory(messenger: registrar.messenger()),
-                withId: "private_vault/liquid_glass"
-            )
+            for kind in ["card", "capsule", "circle"] {
+                registrar.register(
+                    VaultLiquidGlassViewFactory(kind: kind),
+                    withId: "private_vault/liquid_glass_\(kind)"
+                )
+            }
         }
         return super.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
