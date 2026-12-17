@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_blob_bridge.dart';
 import '../../core/vault_data_bridge.dart';
+import '../../core/vault_preferences_store.dart';
 import '../../domain/default_vault.dart';
 import '../backup/vault_backup_controller.dart';
 import '../home/home_shell.dart';
 import '../library/library_controller.dart';
 import '../library/library_import_coordinator.dart';
 import '../library/library_page.dart';
+import '../onboarding/onboarding_page.dart';
 import '../settings/settings_page.dart';
 import '../setup/setup_page.dart';
 import '../trash/trash_page.dart';
@@ -40,6 +42,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   bool? _hasVault;
   Object? _error;
   bool _unlocked = false;
+  bool _onboardingCompleted = false;
   LibraryController? _controller;
   final VaultDataBridge _data = VaultDataBridge();
   final VaultBlobBridge _blobs = VaultBlobBridge();
@@ -87,8 +90,14 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     try {
       final phase = await widget.bridge.phase();
       final hasVault = phase == GuardPhase.normal ? await _vaultExists() : false;
+      final preferences = await VaultPreferencesStore().load();
       if (!mounted) return;
-      setState(() { _phase = phase; _hasVault = hasVault; _error = null; });
+      setState(() {
+        _phase = phase;
+        _hasVault = hasVault;
+        _onboardingCompleted = preferences.onboardingCompleted;
+        _error = null;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error);
@@ -121,6 +130,14 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     }
   }
   Future<void> _chooseImport() => _importer.run(context, _controller!);
+  Future<void> _finishOnboarding() async {
+    try {
+      final store = VaultPreferencesStore();
+      final current = await store.load();
+      await store.save(current.copyWith(onboardingCompleted: true));
+    } catch (_) {}
+    if (mounted) setState(() => _onboardingCompleted = true);
+  }
   Future<void> _backfillThumbnails(LibraryController controller) async {
     try {
       final updated = await _blobs.backfillThumbnails();
@@ -180,6 +197,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!hasVault) {
+      if (!_onboardingCompleted) return OnboardingPage(onStart: _finishOnboarding);
       return SetupPage(bridge: widget.bridge, onCreated: _load);
     }
     return UnlockPage(

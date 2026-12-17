@@ -117,4 +117,21 @@ void main() {
     expect(controller.error, isNotNull);
     controller.dispose();
   });
+
+  test('旧版偏好缺失首次引导字段时只显示一次并保存', () {
+    final legacy = VaultPreferences.fromJson({
+      'unlock_method': 'pin6',
+      'appearance': 'system',
+      'trash_retention': 'days7',
+      'screenshot_notice_enabled': true,
+      'background_privacy_cover_enabled': true,
+      'delete_originals_after_import': false,
+      'library_layout': 'list',
+    });
+    expect(legacy.onboardingCompleted, isFalse);
+    expect(legacy.libraryLayout, LibraryLayout.list);
+    final done = legacy.copyWith(onboardingCompleted: true);
+    expect(done.toJson()['onboarding_completed'], isTrue);
+    expect(VaultPreferences.fromJson(done.toJson()).onboardingCompleted, isTrue);
+  });
 }

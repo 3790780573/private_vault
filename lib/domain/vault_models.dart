@@ -492,6 +492,7 @@ class VaultPreferences {
     this.backgroundPrivacyCoverEnabled = true,
     this.deleteOriginalsAfterImport = false,
     this.libraryLayout = LibraryLayout.grid,
+    this.onboardingCompleted = false,
   });
 
   final UnlockMethod unlockMethod;
@@ -501,6 +502,7 @@ class VaultPreferences {
   final bool backgroundPrivacyCoverEnabled;
   final bool deleteOriginalsAfterImport;
   final LibraryLayout libraryLayout;
+  final bool onboardingCompleted;
 
   VaultPreferences copyWith({
     UnlockMethod? unlockMethod,
@@ -510,6 +512,7 @@ class VaultPreferences {
     bool? backgroundPrivacyCoverEnabled,
     bool? deleteOriginalsAfterImport,
     LibraryLayout? libraryLayout,
+    bool? onboardingCompleted,
   }) {
     return VaultPreferences(
       unlockMethod: unlockMethod ?? this.unlockMethod,
@@ -522,6 +525,7 @@ class VaultPreferences {
       deleteOriginalsAfterImport:
           deleteOriginalsAfterImport ?? this.deleteOriginalsAfterImport,
       libraryLayout: libraryLayout ?? this.libraryLayout,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
 
@@ -533,6 +537,7 @@ class VaultPreferences {
     'background_privacy_cover_enabled': backgroundPrivacyCoverEnabled,
     'delete_originals_after_import': deleteOriginalsAfterImport,
     'library_layout': libraryLayout.wire,
+    'onboarding_completed': onboardingCompleted,
   };
 
   factory VaultPreferences.fromJson(Map<String, Object?> json) {
@@ -552,6 +557,7 @@ class VaultPreferences {
       libraryLayout: json['library_layout'] == null
           ? LibraryLayout.grid
           : LibraryLayout.fromWire(json['library_layout']),
+      onboardingCompleted: json['onboarding_completed'] == true,
     );
   }
 }
