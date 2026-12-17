@@ -18,6 +18,7 @@ enum VaultAttemptLimiterError: Error, Equatable {
     case invalidGeneration
     case corruptedState
     case locked(remainingMs: Int64)
+    case wipeRequired
 }
 
 struct AttemptOutcome: Equatable {
@@ -35,7 +36,7 @@ private struct StoredAttemptState: Codable {
 
 final class VaultAttemptLimiter {
     private let lock = NSLock()
-    private let delayTableMs: [Int64] = [30_000, 60_000, 120_000, 240_000, 300_000]
+    private let delayTableMs: [Int64] = [30_000, 60_000, 300_000, 1_800_000]
 
     func status(
         scope: AttemptScope,
@@ -136,7 +137,7 @@ final class VaultAttemptLimiter {
     }
 
     private func lockDelayMs(for failures: Int) -> Int64 {
-        guard failures >= 5 else {
+        guard failures >= 5, failures <= 8 else {
             return 0
         }
         let index = min(max(failures - 5, 0), delayTableMs.count - 1)

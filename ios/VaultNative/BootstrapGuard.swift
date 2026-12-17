@@ -287,6 +287,15 @@ final class VaultBootstrapGuard {
         try VaultKeychain.delete(account: stateAccount)
     }
 
+    func wipeImmediately() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var state = try loadOrFailClosed()
+        state.phase = .wiping
+        try save(state)
+        _ = try performWipe(&state)
+    }
+
     private func observe(
         _ original: BootstrapWipeState,
         sample: BootstrapClockSample

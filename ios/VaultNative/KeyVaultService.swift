@@ -370,6 +370,34 @@ final class KeyVaultService {
         }
     }
 
+    func unlockAttemptStatus(at sample: VaultClockSample) throws -> AttemptOutcome {
+        lock.lock()
+        defer { lock.unlock() }
+        let bootstrap = try requireBootstrap()
+        return try limiter.status(scope: .unlock, generation: bootstrap.unlock.generation, at: sample)
+    }
+
+    func trashAttemptStatus(at sample: VaultClockSample) throws -> AttemptOutcome {
+        lock.lock()
+        defer { lock.unlock() }
+        let bootstrap = try requireBootstrap()
+        return try limiter.status(scope: .trash, generation: bootstrap.trash.generation, at: sample)
+    }
+
+    func verifyResetMasterPassword(_ password: String, at sample: VaultClockSample) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let bootstrap = try requireBootstrap()
+        _ = try verifyMasterPassword(password, bootstrap: bootstrap, at: sample)
+    }
+
+    func verifyResetRecoveryKey(_ recoveryKey: String, at sample: VaultClockSample) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let bootstrap = try requireBootstrap()
+        _ = try verifyRecoveryKey(recoveryKey, bootstrap: bootstrap, at: sample)
+    }
+
     func backupExportConfig() throws -> VaultBackupExportConfig {
         lock.lock()
         defer { lock.unlock() }
@@ -954,6 +982,9 @@ final class KeyVaultService {
             generation: generation,
             at: sample
         )
+        if outcome.failureCount >= 9 {
+            throw VaultAttemptLimiterError.wipeRequired
+        }
         throw KeyVaultError.invalidCredential(lockRemainingMs: outcome.lockRemainingMs)
     }
 

@@ -49,6 +49,28 @@ final class VaultRekeyChannel {
         do {
             let args = (call.arguments as? [String: Any]) ?? [:]
             switch call.method {
+            case "rekey.verifyIdentity":
+                let master = try text(args, "masterPassword")
+                let recovery = try text(args, "recoveryKey")
+                do {
+                    try service.verifyResetMasterPassword(master, at: currentClock())
+                } catch let error as KeyVaultError {
+                    if case .invalidCredential(let remaining) = error {
+                        result(FlutterError(code: "invalid_master_password", message: "主密码错误", details: ["lockRemainingMs": remaining]))
+                        return
+                    }
+                    throw error
+                }
+                do {
+                    try service.verifyResetRecoveryKey(recovery, at: currentClock())
+                } catch let error as KeyVaultError {
+                    if case .invalidCredential(let remaining) = error {
+                        result(FlutterError(code: "invalid_recovery_key", message: "恢复密钥错误", details: ["lockRemainingMs": remaining]))
+                        return
+                    }
+                    throw error
+                }
+                result(nil)
             case "rekey.begin":
                 result(try begin(args, service: service))
             case "rekey.confirm":
@@ -72,6 +94,12 @@ final class VaultRekeyChannel {
             default:
                 result(FlutterMethodNotImplemented)
             }
+        } catch let limiterError as VaultAttemptLimiterError {
+            if case .wipeRequired = limiterError {
+                result(wipeAfterTooManyAttempts())
+                return
+            }
+            result(mapError(limiterError))
         } catch {
             result(mapError(error))
         }
@@ -163,6 +191,19 @@ final class VaultRekeyChannel {
             throw VaultRekeyFailure.badArguments
         }
         return id
+    }
+
+    private func wipeAfterTooManyAttempts() -> FlutterError {
+        pending.removeAll()
+        VaultSessionStore.shared.clear()
+        do {
+            let engine = VaultBootstrapGuard(vaultRoot: root)
+            try engine.wipeImmediately()
+            try engine.beginNewVaultAfterWipe()
+            return FlutterError(code: "vault_wiped", message: "连续验证失败，所有数据已清空", details: nil)
+        } catch {
+            return FlutterError(code: "wipe_failed", message: "Wipe failed", details: nil)
+        }
     }
 
     private func currentClock() -> VaultClockSample {

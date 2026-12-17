@@ -48,6 +48,12 @@ final class VaultChannelHandler {
                     "screenshotMonitoring": VaultScreenshotMonitor.shared.isMonitoring,
                     "screenCaptured": UIScreen.main.isCaptured
                 ])
+            case "attempt.unlockStatus":
+                let status = try requireVault().unlockAttemptStatus(at: currentClock())
+                result(["failureCount": NSNumber(value: status.failureCount), "lockRemainingMs": NSNumber(value: status.lockRemainingMs)])
+            case "attempt.trashStatus":
+                let status = try requireVault().trashAttemptStatus(at: currentClock())
+                result(["failureCount": NSNumber(value: status.failureCount), "lockRemainingMs": NSNumber(value: status.lockRemainingMs)])
             case "vault.unlockMethod":
                 result(try bootstrapStore.load()?.unlock.method.rawValue ?? "pin6")
             case "vault.create.begin":
@@ -84,6 +90,10 @@ final class VaultChannelHandler {
                 try guardEngine.beginNewVaultAfterWipe()
                 clearSensitiveState()
                 result(nil)
+            case "vault.clearAllData":
+                guard VaultSessionStore.shared.currentMaterial() != nil else { throw VaultChannelFailure.notUnlocked }
+                try wipeAllDataAndResetGuard()
+                result(nil)
             case "session.lock":
                 clearSensitiveState()
                 result(nil)
@@ -100,6 +110,17 @@ final class VaultChannelHandler {
             default:
                 result(FlutterMethodNotImplemented)
             }
+        } catch let limiterError as VaultAttemptLimiterError {
+            if case .wipeRequired = limiterError {
+                do {
+                    try wipeAllDataAndResetGuard()
+                    result(FlutterError(code: "vault_wiped", message: "连续验证失败，所有数据已清空", details: nil))
+                } catch {
+                    result(mapError(error))
+                }
+                return
+            }
+            result(mapError(limiterError))
         } catch {
             result(mapError(error))
         }
@@ -130,6 +151,12 @@ final class VaultChannelHandler {
     private func clearSensitiveState() {
         VaultSessionStore.shared.clear()
         pendingMaterials.removeAll()
+    }
+
+    private func wipeAllDataAndResetGuard() throws {
+        clearSensitiveState()
+        try guardEngine.wipeImmediately()
+        try guardEngine.beginNewVaultAfterWipe()
     }
 
     private func requireVault() throws -> KeyVaultService {
