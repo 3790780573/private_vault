@@ -3,6 +3,7 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 import Photos
+import PhotosUI
 final class VaultImportChannel {
     private static var shared: VaultImportChannel?
     private let channel: FlutterMethodChannel
@@ -51,24 +52,28 @@ final class VaultImportChannel {
         switch call.method {
         case "import.pickPhotos":
             let kind = args["kind"] as? String ?? "both"
-            let filter: PHPickerFilter = switch kind {
-            case "photo": .images
-            case "video": .videos
-            default: .any(of: [.images, .videos])
+            let filter: PHPickerFilter
+            switch kind {
+            case "photo":
+                filter = .images
+            case "video":
+                filter = .videos
+            default:
+                filter = PHPickerFilter.any(of: [.images, .videos])
             }
             let picker = VaultPhotosPicker(
                 stagingDirectory: root.appendingPathComponent("staging/picked", isDirectory: true),
                 filter: filter
             )
             photosPicker = picker
-            picker.onPicked = { [weak self] files in self?.finishPhotos(files) }
-            picker.onFailed = { [weak self] _ in self?.fail("import_failed") }
+            picker.onPicked = { [weak self] (files: [VaultPickedPhotoFile]) in self?.finishPhotos(files) }
+            picker.onFailed = { [weak self] (_: Error) in self?.fail("import_failed") }
             presentPicker(picker.makeController(), from: presenter)
         case "import.pickFiles":
             let picker = VaultDocumentPicker(stagingDirectory: root.appendingPathComponent("staging/picked", isDirectory: true))
             documentPicker = picker
-            picker.onPicked = { [weak self] files in self?.finishDocuments(files) }
-            picker.onFailed = { [weak self] _ in self?.fail("import_failed") }
+            picker.onPicked = { [weak self] (files: [VaultPickedDocumentFile]) in self?.finishDocuments(files) }
+            picker.onFailed = { [weak self] (_: Error) in self?.fail("import_failed") }
             presentPicker(picker.makeController(darkMode: args["darkMode"] as? Bool), from: presenter)
         default:
             fail("unsupported")
