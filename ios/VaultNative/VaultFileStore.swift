@@ -82,7 +82,8 @@ struct VaultFileStore {
         vaultId: Data,
         expectedFileId: Data,
         expectedKeyEpoch: UInt32,
-        expectedPlaintextSHA256: Data
+        expectedPlaintextSHA256: Data,
+        fileExtension: String? = nil
     ) throws -> URL {
         guard validBlobId(blobId) else { throw VaultFileStoreError.invalidBlobId }
         let fm = FileManager.default
@@ -91,7 +92,10 @@ struct VaultFileStore {
             throw VaultFileStoreError.blobNotFound
         }
         try fm.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
-        let output = temporaryDirectory.appendingPathComponent("view-\(UUID().uuidString).tmp")
+        let extensionSuffix = Self.safeExtension(fileExtension)
+        let output = temporaryDirectory.appendingPathComponent(
+            extensionSuffix.isEmpty ? "view-\(UUID().uuidString).tmp" : "view-\(UUID().uuidString).\(extensionSuffix)"
+        )
         do {
             _ = try VaultFileCrypto.decryptFile(
                 encryptedURL: source,
@@ -117,6 +121,15 @@ struct VaultFileStore {
         if fm.fileExists(atPath: target.path) {
             try fm.removeItem(at: target)
         }
+    }
+
+    private static func safeExtension(_ raw: String?) -> String {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !trimmed.isEmpty, trimmed.count <= 8,
+              trimmed.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) }) else {
+            return ""
+        }
+        return trimmed
     }
 
     func purgeTemporaryFiles() throws {

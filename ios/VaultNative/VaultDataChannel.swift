@@ -75,19 +75,35 @@ final class VaultDataChannel {
               let category = args["category"] as? String else {
             throw VaultViewerFailure.badArguments
         }
+        let nameExtension = (displayName as NSString).pathExtension
+        let preferredExtension = nameExtension.isEmpty
+            ? (UTType(uti)?.preferredFilenameExtension ?? "")
+            : nameExtension
         let temporary = try files.decryptToTemporary(
             blobId: blobId,
             dek: material.dek,
             vaultId: material.vaultId,
             expectedFileId: fileId,
             expectedKeyEpoch: epoch.uint32Value,
-            expectedPlaintextSHA256: sha
+            expectedPlaintextSHA256: sha,
+            fileExtension: preferredExtension
+        )
+        var fileSize = (args["sizeBytes"] as? NSNumber)?.int64Value ?? 0
+        if fileSize <= 0 {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: temporary.path)
+            fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        }
+        let metadata = VaultViewerMetadata(
+            displayName: displayName,
+            uti: uti,
+            sizeBytes: fileSize > 0 ? fileSize : nil,
+            importedAtUtcMs: (args["importedAtUtcMs"] as? NSNumber)?.int64Value
         )
         let viewer: UIViewController
         if category == "video" {
-            viewer = VaultVideoViewerController(fileURL: temporary, displayTitle: displayName)
+            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata)
         } else if category == "photo" {
-            viewer = VaultImageViewerController(fileURL: temporary, displayTitle: displayName)
+            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata)
         } else if category == "file" {
             let type = UTType(uti)
             let kind: VaultReadOnlyDocumentKind
@@ -101,6 +117,9 @@ final class VaultDataChannel {
         guard let presenter = topViewController() else {
             try? FileManager.default.removeItem(at: temporary)
             throw VaultViewerFailure.noPresenter
+        }
+        if category == "video" || category == "photo" {
+            viewer.modalPresentationStyle = .fullScreen
         }
         presenter.present(viewer, animated: true)
     }

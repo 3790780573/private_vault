@@ -2,15 +2,21 @@ import UIKit
 
 final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let fileURL: URL
-    private let displayTitle: String
+    private let metadata: VaultViewerMetadata
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
+    private let errorLabel = UILabel()
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
+    private lazy var topBar: VaultViewerTopBar = {
+        let bar = VaultViewerTopBar(metadata: metadata)
+        bar.backButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        return bar
+    }()
 
-    init(fileURL: URL, displayTitle: String) {
+    init(fileURL: URL, metadata: VaultViewerMetadata) {
         self.fileURL = fileURL
-        self.displayTitle = displayTitle
+        self.metadata = metadata
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -18,21 +24,45 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        title = displayTitle
         scrollView.frame = view.bounds
         scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 6
         scrollView.delegate = self
-        imageView.image = UIImage(contentsOfFile: fileURL.path)
+        let image = UIImage(contentsOfFile: fileURL.path)
+        imageView.image = image
         imageView.contentMode = .scaleAspectFit
         imageView.frame = scrollView.bounds
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scrollView.addSubview(imageView)
+        scrollView.contentSize = imageView.frame.size
         view.addSubview(scrollView)
+
+        if let image = image {
+            if let cgImage = image.cgImage {
+                topBar.updateInfo(metadata.infoText(width: cgImage.width, height: cgImage.height))
+            } else if image.size.width > 0, image.size.height > 0 {
+                let scale = image.scale
+                topBar.updateInfo(metadata.infoText(
+                    width: Int((image.size.width * scale).rounded()),
+                    height: Int((image.size.height * scale).rounded())
+                ))
+            }
+        } else {
+            errorLabel.text = "无法显示此图片"
+            errorLabel.textColor = .white
+            errorLabel.textAlignment = .center
+            errorLabel.font = .preferredFont(forTextStyle: .headline)
+            errorLabel.numberOfLines = 0
+            view.addSubview(errorLabel)
+        }
+        view.addSubview(topBar)
+
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
         scrollView.addGestureRecognizer(doubleTap)
@@ -48,6 +78,12 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        topBar.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 8, width: view.bounds.width - 24, height: 58)
+        errorLabel.frame = CGRect(x: 24, y: view.bounds.midY - 30, width: view.bounds.width - 48, height: 60)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         closeAndCleanup()
@@ -60,6 +96,10 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
         imageView
+    }
+
+    @objc private func closeTapped() {
+        closeAndCleanup()
     }
 
     @objc private func toggleZoom(_ gesture: UITapGestureRecognizer) {
