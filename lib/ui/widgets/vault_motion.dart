@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 /// An iOS-style right-to-left page push with an interactive back swipe.
@@ -31,13 +32,13 @@ class VaultSpringPageRoute<T> extends CupertinoPageRoute<T> {
   }
 }
 
-/// A glass-shell dialog whose route is driven by Cupertino's spring simulation.
+/// A glass-shell dialog hosted by Material's reliable modal route.
 Future<T?> showVaultDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  return showCupertinoDialog<T>(
+  return showDialog<T>(
     context: context,
     builder: builder,
     barrierDismissible: barrierDismissible,
@@ -45,19 +46,22 @@ Future<T?> showVaultDialog<T>({
   );
 }
 
-/// A bottom-anchored glass menu using CupertinoModalPopupRoute's spring.
+/// A bottom-anchored glass menu using the Material modal sheet route.
 Future<T?> showVaultMenu<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) async {
-  final result = await showCupertinoModalPopup<T>(
+  final result = await showModalBottomSheet<T>(
     context: context,
     builder: builder,
+    backgroundColor: Colors.transparent,
     barrierColor: const Color(0x99000000),
+    elevation: 0,
+    isScrollControlled: true,
+    useRootNavigator: true,
   );
-  // Navigator.pop completes its future as soon as the pop starts. Waiting for
-  // the Cupertino popup's reverse spring to finish prevents the next dialog or
-  // UIKit picker from being pushed into the middle of a closing route.
+  // Navigator.pop completes its future as soon as the pop starts. Let the
+  // closing route finish before the next dialog or UIKit picker is shown.
   await Future<void>.delayed(const Duration(milliseconds: 500));
   return result;
 }
