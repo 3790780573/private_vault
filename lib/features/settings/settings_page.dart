@@ -406,18 +406,20 @@ class _SettingsPageState extends State<SettingsPage> {
             _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
             _tile('about', '关于相匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
           ]),
-          const SizedBox(height: 18),
-          group([
-            ListTile(
-              title: Text(
-                '清空所有数据',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
+          const SizedBox(height: 2),
+          Center(
+            child: TextButton(
+              onPressed: _wiping ? null : _wipeAll,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.error,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                minimumSize: const Size(44, 44),
+                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
-              onTap: _wiping ? null : _wipeAll,
+              child: const Text('清空所有数据'),
             ),
-          ]),
-          const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 8),
         ],
         ),
       ),
