@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../core/vault_bridge.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 import '../settings/vault_rekey_page.dart';
 
 class VaultLifecycleGuard extends StatefulWidget {
@@ -56,7 +57,7 @@ class _VaultLifecycleGuardState extends State<VaultLifecycleGuard> with WidgetsB
 
   Future<void> _recover() async {
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const VaultRekeyPage()),
+      VaultSpringPageRoute(builder: (_) => const VaultRekeyPage()),
     );
     if (done == true && mounted) await _tick();
   }

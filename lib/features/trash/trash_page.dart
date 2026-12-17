@@ -5,6 +5,8 @@ import '../../core/vault_data_bridge.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 import '../library/library_controller.dart';
 import '../library/vault_thumbnail_image.dart';
 import 'trash_confirm_dialog.dart';
@@ -64,10 +66,8 @@ class _TrashPageState extends State<TrashPage> {
     });
   }
   Future<void> _openMenu(VaultItemRecord item) async {
-    final action = await showModalBottomSheet<_TrashMenuAction>(
+    final action = await showVaultMenu<_TrashMenuAction>(
       context: context,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
       builder: (sheetContext) {
         Widget row(IconData icon, String label, _TrashMenuAction value, {bool destructive = false}) {
           return ListTile(
@@ -220,7 +220,7 @@ class _TrashPageState extends State<TrashPage> {
                 title: Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text('删除于 $deleted'),
                 trailing: _selecting ? null : Row(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(onPressed: () => _restore(item.id), child: const Text('恢复')),
+                  VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
                   IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
                 ]),
               );

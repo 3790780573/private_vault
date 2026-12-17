@@ -5,6 +5,7 @@ import '../../core/vault_bridge.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_numeric_pad.dart';
+import '../../ui/widgets/vault_motion.dart';
 import '../settings/vault_rekey_page.dart';
 
 class UnlockPage extends StatefulWidget {
@@ -112,7 +113,7 @@ class _UnlockPageState extends State<UnlockPage> {
       return;
     }
     final recovered = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const VaultRekeyPage()),
+      VaultSpringPageRoute(builder: (_) => const VaultRekeyPage()),
     );
     if (recovered == true && mounted) widget.onUnlocked();
   }

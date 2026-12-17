@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/vault_bridge.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 Future<bool> showTrashPasswordConfirmDialog(
   BuildContext context, {
   required VaultBridge bridge,
@@ -9,7 +10,7 @@ Future<bool> showTrashPasswordConfirmDialog(
   required String message,
   required String confirmLabel,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showVaultDialog<bool>(
     context: context,
     builder: (dialogContext) => _TrashPasswordConfirmDialog(
       bridge: bridge,
@@ -96,9 +97,9 @@ class _TrashPasswordConfirmDialogState extends State<_TrashPasswordConfirmDialog
         ],
       ),
       actions: [
-        TextButton(
+        VaultGlassButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
+          label: '取消',
         ),
         VaultGlassButton(
           onPressed: _busy ? null : _confirm,
