@@ -12,6 +12,7 @@ import '../backup/vault_backup_controller.dart';
 import '../home/home_shell.dart';
 import '../library/library_controller.dart';
 import '../library/library_import_coordinator.dart';
+import '../library/import_source_sheet.dart';
 import '../library/library_page.dart';
 import '../onboarding/onboarding_page.dart';
 import '../settings/settings_page.dart';
@@ -147,7 +148,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       setState(() => _error = error);
     }
   }
-  Future<void> _chooseImport() => _importer.run(context, _controller!);
+  Future<void> _chooseImport(VaultImportSource source) => _importer.run(context, _controller!, source: source);
   Future<void> _finishOnboarding() async {
     try {
       final store = VaultPreferencesStore();

@@ -10,6 +10,7 @@ import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
 import '../../ui/widgets/vault_motion.dart';
 import '../folders/folder_manager_page.dart';
+import 'import_source_sheet.dart';
 import 'library_controller.dart';
 import 'vault_thumbnail_image.dart';
 
@@ -18,7 +19,7 @@ enum _LibraryMenuAction { delete, select }
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.controller, required this.onImport, this.onManageFolders, this.dataBridge, this.bridge});
   final LibraryController controller;
-  final VoidCallback onImport;
+  final ValueChanged<VaultImportSource> onImport;
   final VoidCallback? onManageFolders;
   final VaultDataBridge? dataBridge;
   final VaultBridge? bridge;
@@ -33,7 +34,7 @@ class _LibraryPageState extends State<LibraryPage> {
   VaultSecurityState? _security;
   bool _refreshingSecurity = false;
   LibraryController get controller => widget.controller;
-  VoidCallback get onImport => widget.onImport;
+  ValueChanged<VaultImportSource> get onImport => widget.onImport;
   VoidCallback? get onManageFolders => widget.onManageFolders;
   VaultDataBridge? get dataBridge => widget.dataBridge;
   bool get _selecting => _selected.isNotEmpty;
@@ -309,7 +310,31 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         ])),
-        floatingActionButton: _selecting ? null : VaultGlassButton(onPressed: onImport, icon: Icons.add_rounded, label: '导入'),
+        floatingActionButton: _selecting
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  VaultGlassButton(
+                    onPressed: () => onImport(VaultImportSource.photos),
+                    icon: Icons.photo_outlined,
+                    label: '导入照片',
+                  ),
+                  const SizedBox(height: 8),
+                  VaultGlassButton(
+                    onPressed: () => onImport(VaultImportSource.videos),
+                    icon: Icons.videocam_outlined,
+                    label: '导入视频',
+                  ),
+                  const SizedBox(height: 8),
+                  VaultGlassButton(
+                    onPressed: () => onImport(VaultImportSource.files),
+                    icon: Icons.insert_drive_file_outlined,
+                    label: '导入文件',
+                  ),
+                ],
+              ),
       );
     });
   }

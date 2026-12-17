@@ -111,7 +111,8 @@ class VaultImportBridge {
 
   final MethodChannel _channel;
 
-  Future<List<VaultImportedMedia>> pickPhotos() => _pick('import.pickPhotos');
+  Future<List<VaultImportedMedia>> pickPhotos({required String kind}) =>
+      _pick('import.pickPhotos', {'kind': kind});
   Future<List<VaultImportedMedia>> pickFiles({bool? darkMode}) =>
       _pick('import.pickFiles', darkMode == null ? null : {'darkMode': darkMode});
 

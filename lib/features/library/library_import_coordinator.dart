@@ -12,17 +12,21 @@ class LibraryImportCoordinator {
 
   final VaultImportBridge _bridge;
 
-  Future<void> run(BuildContext context, LibraryController controller) async {
-    final source = await showVaultImportSourceSheet(context);
-    if (source == null || !context.mounted) return;
+  Future<void> run(
+    BuildContext context,
+    LibraryController controller, {
+    required VaultImportSource source,
+  }) async {
     final darkMode = Theme.of(context).brightness == Brightness.dark;
     final preferences = await VaultPreferencesStore().load();
     if (!context.mounted) return;
-    final deleteOriginals = source == VaultImportSource.photos && preferences.deleteOriginalsAfterImport;
+    final deleteOriginals = source != VaultImportSource.files && preferences.deleteOriginalsAfterImport;
     try {
-      final imported = source == VaultImportSource.photos
-          ? await _bridge.pickPhotos()
-          : await _bridge.pickFiles(darkMode: darkMode);
+      final imported = switch (source) {
+        VaultImportSource.photos => await _bridge.pickPhotos(kind: 'photo'),
+        VaultImportSource.videos => await _bridge.pickPhotos(kind: 'video'),
+        VaultImportSource.files => await _bridge.pickFiles(darkMode: darkMode),
+      };
       if (imported.isEmpty) return;
       final records = <VaultItemRecord>[];
       for (final media in imported) {
