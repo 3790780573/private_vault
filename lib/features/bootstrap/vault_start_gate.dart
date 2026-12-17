@@ -83,7 +83,10 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     _idleTimer?.cancel();
     _idleTimer = null;
     if (!_unlocked && _controller == null) return;
-    if (mounted) setState(() { _unlocked = false; _controller = null; });
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+      setState(() { _unlocked = false; _controller = null; });
+    }
     widget.bridge.lockSession().catchError((Object _) {});
   }
   Future<void> _load() async {
@@ -187,7 +190,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       final controller = _controller!;
       return HomeShell(
         backup: _backup,
-        library: LibraryPage(controller: controller, onImport: _chooseImport),
+        library: LibraryPage(controller: controller, onImport: _chooseImport, bridge: widget.bridge),
         trash: TrashPage(bridge: widget.bridge, controller: controller),
         settings: SettingsPage(bridge: widget.bridge, controller: controller),
       );

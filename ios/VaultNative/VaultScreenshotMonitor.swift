@@ -9,6 +9,7 @@ final class VaultScreenshotMonitor {
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
     private var lastCaptured = false
+    var isMonitoring: Bool { timer != nil && UIApplication.shared.applicationState == .active }
 
     private init() {
         let center = NotificationCenter.default

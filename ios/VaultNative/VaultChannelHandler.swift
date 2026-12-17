@@ -38,6 +38,16 @@ final class VaultChannelHandler {
             case "signature.read":
                 let info = VaultProfileInspector.inspect()
                 result(["expiresAtUtcMs": info.expiresAtUtcMs.map { $0 as Any } ?? NSNull(), "origin": info.origin.rawValue])
+            case "security.state":
+                let material = VaultSessionStore.shared.currentMaterial()
+                let unlocked = material != nil
+                result([
+                    "unlocked": unlocked,
+                    "trashUnlocked": VaultSessionStore.shared.currentTrashKey() != nil,
+                    "encryptionReady": !(material?.dek.isEmpty ?? true),
+                    "screenshotMonitoring": VaultScreenshotMonitor.shared.isMonitoring,
+                    "screenCaptured": UIScreen.main.isCaptured
+                ])
             case "vault.unlockMethod":
                 result(try bootstrapStore.load()?.unlock.method.rawValue ?? "pin6")
             case "vault.create.begin":

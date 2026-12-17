@@ -77,6 +77,32 @@ class VaultBridgeException implements Exception {
   String toString() => 'VaultBridgeException($code, $message)';
 }
 
+class VaultSecurityState {
+  const VaultSecurityState({
+    required this.unlocked,
+    required this.trashUnlocked,
+    required this.encryptionReady,
+    required this.screenshotMonitoring,
+    required this.screenCaptured,
+  });
+
+  final bool unlocked;
+  final bool trashUnlocked;
+  final bool encryptionReady;
+  final bool screenshotMonitoring;
+  final bool screenCaptured;
+
+  factory VaultSecurityState.fromMap(Map<Object?, Object?> map) {
+    return VaultSecurityState(
+      unlocked: map['unlocked'] == true,
+      trashUnlocked: map['trashUnlocked'] == true,
+      encryptionReady: map['encryptionReady'] == true,
+      screenshotMonitoring: map['screenshotMonitoring'] == true,
+      screenCaptured: map['screenCaptured'] == true,
+    );
+  }
+}
+
 class VaultBridge {
   VaultBridge({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel('private_vault/security');
@@ -96,6 +122,10 @@ class VaultBridge {
   Future<SignatureSnapshot> signatureSnapshot() async {
     final map = await _invokeMap('signature.read');
     return SignatureSnapshot.fromMap(map);
+  }
+
+  Future<VaultSecurityState> securityState() async {
+    return VaultSecurityState.fromMap(await _invokeMap('security.state'));
   }
 
   Future<VaultPlanDraft> beginCreate({

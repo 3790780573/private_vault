@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/vault_preferences_store.dart';
@@ -14,22 +15,67 @@ import 'vault_thumbnail_image.dart';
 enum _LibraryMenuAction { delete, select }
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.controller, required this.onImport, this.onManageFolders, this.dataBridge});
+  const LibraryPage({super.key, required this.controller, required this.onImport, this.onManageFolders, this.dataBridge, this.bridge});
   final LibraryController controller;
   final VoidCallback onImport;
   final VoidCallback? onManageFolders;
   final VaultDataBridge? dataBridge;
+  final VaultBridge? bridge;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
 class _LibraryPageState extends State<LibraryPage> {
   final Set<String> _selected = {};
+  late final VaultBridge _bridge;
+  Timer? _securityTimer;
+  VaultSecurityState? _security;
+  bool _refreshingSecurity = false;
   LibraryController get controller => widget.controller;
   VoidCallback get onImport => widget.onImport;
   VoidCallback? get onManageFolders => widget.onManageFolders;
   VaultDataBridge? get dataBridge => widget.dataBridge;
   bool get _selecting => _selected.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _bridge = widget.bridge ?? VaultBridge();
+    _refreshSecurity();
+    _securityTimer = Timer.periodic(const Duration(seconds: 2), (_) => _refreshSecurity());
+    VaultPreferencesStore.changes.addListener(_refreshSecurity);
+  }
+
+  @override
+  void dispose() {
+    _securityTimer?.cancel();
+    VaultPreferencesStore.changes.removeListener(_refreshSecurity);
+    super.dispose();
+  }
+
+  Future<void> _refreshSecurity() async {
+    if (_refreshingSecurity) return;
+    _refreshingSecurity = true;
+    try {
+      final state = await _bridge.securityState();
+      if (mounted) setState(() => _security = state);
+    } catch (_) {
+      if (mounted) setState(() => _security = null);
+    } finally {
+      _refreshingSecurity = false;
+    }
+  }
+
+  String _securitySummary(VaultPreferences preferences) {
+    final state = _security;
+    if (state == null) return '正在读取实时安全状态…';
+    if (!state.unlocked) return '保险库已锁定';
+    if (state.screenCaptured) return '检测到屏幕正在被录制 · 已解锁';
+    if (!state.encryptionReady) return '加密材料未就绪 · 已解锁';
+    if (!state.screenshotMonitoring) return '截屏监听未运行 · 已解锁';
+    if (!preferences.screenshotNoticeEnabled) return '截屏提醒已关闭 · 已解锁 · 截屏监听运行中';
+    return '实时安全防护中 · 已解锁 · 加密已就绪 · 截屏监听运行中';
+  }
 
   String _categoryLabel(MediaCategory category) {
     return switch (category) { MediaCategory.photo => '照片', MediaCategory.video => '视频', MediaCategory.file => '文件' };
@@ -161,10 +207,12 @@ class _LibraryPageState extends State<LibraryPage> {
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,
                       builder: (context, preferences, _) => Text(
-                        '实时安全防护中 · 保险库已解锁 · 截屏提醒${preferences.screenshotNoticeEnabled ? '开启' : '关闭'} · 后台模糊${preferences.backgroundPrivacyCoverEnabled ? '开启' : '关闭'}',
+                        _securitySummary(preferences),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: _security == null || _security?.screenCaptured == true ? scheme.error : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ])),
