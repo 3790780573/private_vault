@@ -193,6 +193,9 @@ final class VaultRekeyChannel {
         if let value = error as? KeyVaultError, case .stalePlan = value {
             return FlutterError(code: "rekey_stale_plan", message: "Stale plan", details: nil)
         }
+        if let value = error as? KeyVaultError, case .passwordReused = value {
+            return FlutterError(code: "password_reused", message: "新密码不能与当前密码相同或重复", details: nil)
+        }
         return FlutterError(code: "rekey_failed", message: "Rekey failed", details: nil)
     }
 }

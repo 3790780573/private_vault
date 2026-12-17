@@ -20,8 +20,17 @@ private struct VaultGlassSurface: View {
     }
 }
 
+private final class VaultGlassHostView: UIView {
+    weak var hostedView: UIView?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        hostedView?.frame = bounds
+    }
+}
+
 final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
-    private let root = UIView()
+    private let root = VaultGlassHostView()
     private let kind: String
     private var host: UIHostingController<AnyView>?
 
@@ -40,6 +49,7 @@ final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
             controller.view.frame = root.bounds
             controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             root.addSubview(controller.view)
+            root.hostedView = controller.view
             host = controller
         } else {
             let fallback = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))

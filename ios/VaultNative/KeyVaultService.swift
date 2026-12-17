@@ -112,6 +112,7 @@ enum KeyVaultError: Error, Equatable {
     case stalePlan
     case corruptedVault
     case storageFailure
+    case passwordReused
 }
 
 struct VaultCreateRequest {
@@ -419,6 +420,16 @@ final class KeyVaultService {
         defer { lock.unlock() }
         let existing = try requireBootstrap()
         _ = try verifyMasterPassword(currentMasterPassword, bootstrap: existing, at: sample)
+        guard newMasterPassword != currentMasterPassword else {
+            throw KeyVaultError.passwordReused
+        }
+        try ensureNewCredentialsAreDistinct(
+            existing: existing,
+            newMasterPassword: newMasterPassword,
+            newUnlockSecret: newUnlockSecret,
+            newTrashPIN: newTrashPIN,
+            checkMasterPassword: false
+        )
         return try makeRotationPlan(
             existing: existing,
             newMasterPassword: newMasterPassword,
@@ -441,6 +452,13 @@ final class KeyVaultService {
         defer { lock.unlock() }
         let existing = try requireBootstrap()
         _ = try verifyRecoveryKey(currentRecoveryKey, bootstrap: existing, at: sample)
+        try ensureNewCredentialsAreDistinct(
+            existing: existing,
+            newMasterPassword: newMasterPassword,
+            newUnlockSecret: newUnlockSecret,
+            newTrashPIN: newTrashPIN,
+            checkMasterPassword: true
+        )
         return try makeRotationPlan(
             existing: existing,
             newMasterPassword: newMasterPassword,
@@ -449,6 +467,76 @@ final class KeyVaultService {
             newTrashPIN: newTrashPIN,
             nowUtcMs: Int64(Date().timeIntervalSince1970 * 1000)
         )
+    }
+
+    private func ensureNewCredentialsAreDistinct(
+        existing: VaultBootstrap,
+        newMasterPassword: String,
+        newUnlockSecret: String,
+        newTrashPIN: String,
+        checkMasterPassword: Bool
+    ) throws {
+        guard newUnlockSecret != newTrashPIN,
+              newMasterPassword != newUnlockSecret,
+              newMasterPassword != newTrashPIN else {
+            throw KeyVaultError.passwordReused
+        }
+        if checkMasterPassword && masterPasswordMatches(newMasterPassword, bootstrap: existing) {
+            throw KeyVaultError.passwordReused
+        }
+        if unlockSecretMatches(newUnlockSecret, bootstrap: existing) {
+            throw KeyVaultError.passwordReused
+        }
+        if unlockSecretMatches(newTrashPIN, bootstrap: existing) {
+            throw KeyVaultError.passwordReused
+        }
+    }
+
+    private func masterPasswordMatches(_ password: String, bootstrap: VaultBootstrap) -> Bool {
+        guard let secret = Self.masterPasswordData(password) else { return false }
+        do {
+            let kek = try VaultKDF.deriveKey(secret: secret, parameters: bootstrap.master.kdf)
+            _ = try VaultKeyEnvelope.unwrapKey(
+                bootstrap.master.wrappedLibraryIndex,
+                using: kek,
+                aad: try VaultAAD.wrap(
+                    role: .masterToLibraryIndex,
+                    vaultId: bootstrap.vaultId,
+                    keyEpoch: bootstrap.keyEpoch,
+                    extra: bootstrap.master.kdf.canonicalDigest()
+                )
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func unlockSecretMatches(_ secret: String, bootstrap: VaultBootstrap) -> Bool {
+        guard let secretData = Self.unlockSecretData(secret, method: bootstrap.unlock.method) else {
+            return false
+        }
+        do {
+            let deviceFactor = try VaultDeviceFactorStore.loadOrCreate()
+            let kek = try VaultKDF.deriveDeviceBoundKEK(
+                secret: secretData,
+                parameters: bootstrap.unlock.kdf,
+                deviceFactor: deviceFactor
+            )
+            _ = try VaultKeyEnvelope.unwrapKey(
+                bootstrap.unlock.wrappedLibraryIndex,
+                using: kek,
+                aad: try VaultAAD.wrap(
+                    role: .unlockToLibraryIndex,
+                    vaultId: bootstrap.vaultId,
+                    keyEpoch: bootstrap.keyEpoch,
+                    extra: bootstrap.unlock.kdf.canonicalDigest()
+                )
+            )
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func makeRotationPlan(

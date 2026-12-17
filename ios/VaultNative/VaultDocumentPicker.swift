@@ -22,15 +22,12 @@ final class VaultDocumentPicker: NSObject, UIDocumentPickerDelegate {
         let types: [UTType] = [.pdf, .plainText, .text, .image, .data]
         let picker = UIDocumentPickerViewController(
             forOpeningContentTypes: types,
-            asCopy: true
+            asCopy: false
         )
         picker.delegate = self
         picker.allowsMultipleSelection = true
         picker.shouldShowFileExtensions = true
-        if let darkMode = darkMode {
-            picker.overrideUserInterfaceStyle = darkMode ? .dark : .light
-        }
-        picker.view.backgroundColor = .systemBackground
+        picker.modalPresentationStyle = .fullScreen
         return picker
     }
 
