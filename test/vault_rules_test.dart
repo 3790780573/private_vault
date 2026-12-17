@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:private_vault/core/vault_bridge.dart';
 import 'package:private_vault/domain/default_vault.dart';
 import 'package:private_vault/domain/folder_rules.dart';
 import 'package:private_vault/domain/trash_rules.dart';
@@ -133,5 +134,20 @@ void main() {
     final done = legacy.copyWith(onboardingCompleted: true);
     expect(done.toJson()['onboarding_completed'], isTrue);
     expect(VaultPreferences.fromJson(done.toJson()).onboardingCompleted, isTrue);
+  });
+
+  test('原生安全状态按真实字段解析', () {
+    final state = VaultSecurityState.fromMap({
+      'unlocked': true,
+      'trashUnlocked': false,
+      'encryptionReady': true,
+      'screenshotMonitoring': true,
+      'screenCaptured': false,
+    });
+    expect(state.unlocked, isTrue);
+    expect(state.trashUnlocked, isFalse);
+    expect(state.encryptionReady, isTrue);
+    expect(state.screenshotMonitoring, isTrue);
+    expect(state.screenCaptured, isFalse);
   });
 }

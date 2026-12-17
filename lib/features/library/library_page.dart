@@ -353,6 +353,16 @@ Widget _selectionBadge(BuildContext context, {required bool selecting, required 
   );
 }
 
+String _visibleName(VaultItemRecord item) {
+  final name = item.displayName.trim();
+  if (!RegExp(r'^item-\d+(\.[A-Za-z0-9]+)?$', caseSensitive: false).hasMatch(name)) return name;
+  return switch (item.category) {
+    MediaCategory.photo => '照片',
+    MediaCategory.video => '视频',
+    MediaCategory.file => '文件',
+  };
+}
+
 class _ItemTile extends StatelessWidget {
   const _ItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPress});
   final VaultItemRecord item;
@@ -417,7 +427,7 @@ class _ListItemTile extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+              Text(_visibleName(item), maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
               const SizedBox(height: 4),
               Text('${item.category.name == 'photo' ? '照片' : item.category.name == 'video' ? '视频' : '文件'} · $_date', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ]),
