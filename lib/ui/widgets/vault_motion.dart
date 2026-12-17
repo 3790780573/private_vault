@@ -58,6 +58,6 @@ Future<T?> showVaultMenu<T>({
   // Navigator.pop completes its future as soon as the pop starts. Waiting for
   // the Cupertino popup's reverse spring to finish prevents the next dialog or
   // UIKit picker from being pushed into the middle of a closing route.
-  await Future<void>.delayed(const Duration(milliseconds: 380));
+  await Future<void>.delayed(const Duration(milliseconds: 500));
   return result;
 }
