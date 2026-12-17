@@ -214,7 +214,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.0.4'),
+                  _aboutRow(aboutContext, '版本', '2.0.5'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
@@ -323,23 +323,26 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     Widget group(List<Widget> rows) {
-      return VaultGlassSurface(
-        kind: 'card',
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
-            rows[i],
-          ],
-        ]),
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 104),
+        child: VaultGlassSurface(
+          kind: 'card',
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
+              rows[i],
+            ],
+          ]),
+        ),
       );
     }
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 36),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 120),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
@@ -404,10 +407,8 @@ class _SettingsPageState extends State<SettingsPage> {
             _tile('about', '关于相匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
           ]),
           const SizedBox(height: 18),
-          VaultGlassSurface(
-            kind: 'card',
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
+          group([
+            ListTile(
               title: Text(
                 '清空所有数据',
                 textAlign: TextAlign.center,
@@ -415,7 +416,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               onTap: _wiping ? null : _wipeAll,
             ),
-          ),
+          ]),
           const SizedBox(height: 20),
         ],
         ),
