@@ -7,6 +7,7 @@ import '../../core/vault_blob_bridge.dart';
 import '../../core/vault_data_bridge.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../domain/default_vault.dart';
+import '../../domain/vault_models.dart';
 import '../backup/vault_backup_controller.dart';
 import '../home/home_shell.dart';
 import '../library/library_controller.dart';
@@ -54,6 +55,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointerEvent);
+    VaultBridge.wipeEvents.addListener(_onVaultWiped);
     _backup = VaultBackupController(auth: widget.bridge);
     _load();
   }
@@ -61,6 +63,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointerEvent);
+    VaultBridge.wipeEvents.removeListener(_onVaultWiped);
     _idleTimer?.cancel();
     _backup.dispose();
     super.dispose();
@@ -79,6 +82,12 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   void _onPointerEvent(PointerEvent event) {
     if (event is PointerDownEvent && _unlocked) _armIdleTimer();
   }
+  void _onVaultWiped() {
+    if (!mounted) return;
+    VaultPreferencesStore.changes.value = VaultPreferences();
+    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    _load();
+  }
   void _lockNow() {
     _idleTimer?.cancel();
     _idleTimer = null;
@@ -95,6 +104,12 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       final hasVault = phase == GuardPhase.normal ? await _vaultExists() : false;
       final preferences = await VaultPreferencesStore().load();
       if (!mounted) return;
+      if (!hasVault) {
+        _idleTimer?.cancel();
+        _idleTimer = null;
+        _unlocked = false;
+        _controller = null;
+      }
       setState(() {
         _phase = phase;
         _hasVault = hasVault;

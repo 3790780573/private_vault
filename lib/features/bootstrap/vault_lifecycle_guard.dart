@@ -32,6 +32,7 @@ class _VaultLifecycleGuardState extends State<VaultLifecycleGuard> with WidgetsB
     WidgetsBinding.instance.addObserver(this);
     _privacyChannel.setMethodCallHandler(_onPrivacyCall);
     VaultPreferencesStore.changes.addListener(_onPreferencesChanged);
+    VaultBridge.wipeEvents.addListener(_onVaultWiped);
     _onPreferencesChanged();
     _tick();
   }
@@ -75,9 +76,20 @@ class _VaultLifecycleGuardState extends State<VaultLifecycleGuard> with WidgetsB
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     VaultPreferencesStore.changes.removeListener(_onPreferencesChanged);
+    VaultBridge.wipeEvents.removeListener(_onVaultWiped);
     _privacyChannel.setMethodCallHandler(null);
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _onVaultWiped() {
+    if (!mounted) return;
+    _timer?.cancel();
+    _timer = null;
+    setState(() {
+      _phase = GuardPhase.normal;
+      _message = null;
+    });
   }
 
   @override

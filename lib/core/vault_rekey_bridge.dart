@@ -48,10 +48,20 @@ class VaultRekeyBridge {
 
   Future<void> discard(String planId) => _invoke<void>('rekey.discard', {'planId': planId});
 
+  Future<void> verifyIdentity({
+    required String masterPassword,
+    required String recoveryKey,
+  }) =>
+      _invoke<void>('rekey.verifyIdentity', {
+        'masterPassword': masterPassword,
+        'recoveryKey': recoveryKey,
+      });
+
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     try {
       return await _channel.invokeMethod<T>(method, args);
     } on PlatformException catch (error) {
+      if (error.code == 'vault_wiped') VaultBridge.wipeEvents.value += 1;
       int? remaining;
       final details = error.details;
       if (details is Map && details['lockRemainingMs'] is num) {

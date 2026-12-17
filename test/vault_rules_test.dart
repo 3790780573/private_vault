@@ -213,4 +213,10 @@ void main() {
     expect(state.screenshotMonitoring, isTrue);
     expect(state.screenCaptured, isFalse);
   });
+
+  test('错误次数与锁定时长状态解析', () {
+    final status = VaultAttemptStatus.fromMap({'failureCount': 5, 'lockRemainingMs': 30000});
+    expect(status.failureCount, 5);
+    expect(status.lockRemainingMs, 30000);
+  });
 }

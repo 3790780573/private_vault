@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 enum GuardPhase {
@@ -103,11 +104,28 @@ class VaultSecurityState {
   }
 }
 
+class VaultAttemptStatus {
+  const VaultAttemptStatus(this.failureCount, this.lockRemainingMs);
+
+  final int failureCount;
+  final int lockRemainingMs;
+
+  factory VaultAttemptStatus.fromMap(Map<Object?, Object?> map) {
+    final failures = map['failureCount'];
+    final remaining = map['lockRemainingMs'];
+    if (failures is! num || remaining is! num) {
+      throw const FormatException('Attempt status is invalid');
+    }
+    return VaultAttemptStatus(failures.toInt(), remaining.toInt());
+  }
+}
+
 class VaultBridge {
   VaultBridge({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel('private_vault/security');
 
   final MethodChannel _channel;
+  static final ValueNotifier<int> wipeEvents = ValueNotifier<int>(0);
 
   Future<GuardPhase> phase() async {
     final value = await _invoke<String>('guard.phase');
@@ -126,6 +144,14 @@ class VaultBridge {
 
   Future<VaultSecurityState> securityState() async {
     return VaultSecurityState.fromMap(await _invokeMap('security.state'));
+  }
+
+  Future<VaultAttemptStatus> unlockAttemptStatus() async {
+    return VaultAttemptStatus.fromMap(await _invokeMap('attempt.unlockStatus'));
+  }
+
+  Future<VaultAttemptStatus> trashAttemptStatus() async {
+    return VaultAttemptStatus.fromMap(await _invokeMap('attempt.trashStatus'));
   }
 
   Future<VaultPlanDraft> beginCreate({
@@ -182,10 +208,13 @@ class VaultBridge {
 
   Future<void> lockSession() => _invoke<Object?>('session.lock');
 
+  Future<void> clearAllData() => _invoke<Object?>('vault.clearAllData');
+
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     try {
       return await _channel.invokeMethod<T>(method, args);
     } on PlatformException catch (error) {
+      if (error.code == 'vault_wiped') wipeEvents.value += 1;
       final details = error.details;
       int? lockRemainingMs;
       if (details is Map && details['lockRemainingMs'] is num) {
