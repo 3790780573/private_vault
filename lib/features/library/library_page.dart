@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/vault_preferences_store.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
 import '../../domain/vault_models.dart';
@@ -58,36 +59,62 @@ class LibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(animation: controller, builder: (context, _) {
       final items = controller.visibleItems;
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
       return Scaffold(
-        appBar: AppBar(title: const Text('暗匣·私密相册'), actions: [
-          IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
-        ]),
-        body: Column(children: [
+        body: SafeArea(bottom: false, child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
             child: VaultGlassSurface(
-              kind: 'capsule',
-              padding: const EdgeInsets.all(4),
-              child: SegmentedButton<MediaCategory>(
-                segments: [for (final category in MediaCategory.values) ButtonSegment(value: category, label: Text(_categoryLabel(category)))],
-                selected: {controller.category},
-                onSelectionChanged: (value) => controller.selectCategory(value.first),
-              ),
-            ),
-          ),
-          SizedBox(
-            height: 48,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ChoiceChip(label: const Text('全部'), selected: controller.selectedFolderId == null, onSelected: (_) => controller.selectFolder(null)),
-              ),
-              for (final folder in controller.folders)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(label: Text(folder.name), selected: controller.selectedFolderId == folder.id, onSelected: (_) => controller.selectFolder(folder.id)),
+              kind: 'card',
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('暗匣·私密相册', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    ValueListenableBuilder<VaultPreferences>(
+                      valueListenable: VaultPreferencesStore.changes,
+                      builder: (context, preferences, _) => Text(
+                        '实时安全防护中 · 保险库已解锁 · 截屏提醒${preferences.screenshotNoticeEnabled ? '开启' : '关闭'} · 后台模糊${preferences.backgroundPrivacyCoverEnabled ? '开启' : '关闭'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ])),
+                  IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
+                ]),
+                const SizedBox(height: 8),
+                VaultGlassSurface(
+                  kind: 'capsule',
+                  padding: const EdgeInsets.all(3),
+                  child: SegmentedButton<MediaCategory>(
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.onSurface.withAlpha(22) : Colors.transparent),
+                      foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+                      side: const WidgetStatePropertyAll(BorderSide.none),
+                      elevation: const WidgetStatePropertyAll(0),
+                    ),
+                    segments: [for (final category in MediaCategory.values) ButtonSegment(value: category, label: Text(_categoryLabel(category)))],
+                    selected: {controller.category},
+                    onSelectionChanged: (value) => controller.selectCategory(value.first),
+                  ),
                 ),
-            ]),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 36,
+                  child: VaultGlassSurface(
+                    kind: 'capsule',
+                    child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+                      _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
+                      for (final folder in controller.folders)
+                        _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
           ),
           if (controller.error != null)
             Padding(
@@ -98,16 +125,34 @@ class LibraryPage extends StatelessWidget {
             child: items.isEmpty
                 ? const Center(child: Text('这里还没有内容'))
                 : GridView.builder(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(8),
                     itemCount: items.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1),
                     itemBuilder: (context, index) => _ItemTile(item: items[index], onTap: () => _open(context, items[index]), onLongPress: () => _deleteItem(context, items[index])),
                   ),
           ),
-        ]),
-        floatingActionButton: FloatingActionButton.extended(onPressed: onImport, icon: const Icon(Icons.add_rounded), label: const Text('导入')),
+        ])),
+        floatingActionButton: VaultGlassButton(onPressed: onImport, icon: Icons.add_rounded, label: '导入'),
       );
     });
+  }
+  Widget _folderChip(BuildContext context, String label, bool selected, VoidCallback onTap) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Material(
+        color: selected ? scheme.onSurface.withAlpha(22) : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: scheme.onSurface)),
+          ),
+        ),
+      ),
+    );
   }
 }
 class _ItemTile extends StatelessWidget {
@@ -117,22 +162,13 @@ class _ItemTile extends StatelessWidget {
   final VoidCallback onLongPress;
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(children: [
-            Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: VaultThumbnailImage(item: item))),
-            const SizedBox(height: 6),
-            Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
+        child: VaultThumbnailImage(item: item),
       ),
     );
   }

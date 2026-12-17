@@ -67,30 +67,47 @@ class _HomeShellState extends State<HomeShell> {
         index: _index,
         children: [widget.library, widget.trash, widget.settings],
       ),
-      bottomNavigationBar: VaultGlassSurface(
-        kind: 'capsule',
-        child: NavigationBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedIndex: _index,
-          onDestinationSelected: (value) => setState(() => _index = value),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.photo_library_outlined),
-              selectedIcon: Icon(Icons.photo_library_rounded),
-              label: '库',
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: VaultGlassSurface(
+          kind: 'capsule',
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: Row(children: [
+            _tabItem(0, Icons.photo_library_outlined, Icons.photo_library_rounded, '库'),
+            _tabItem(1, Icons.delete_outline_rounded, Icons.delete_rounded, '回收站'),
+            _tabItem(2, Icons.settings_outlined, Icons.settings_rounded, '设置'),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabItem(int index, IconData icon, IconData selectedIcon, String label) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = _index == index;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _index = index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutBack,
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primary.withAlpha(28) : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.delete_outline_rounded),
-              selectedIcon: Icon(Icons.delete_rounded),
-              label: '回收站',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: '设置',
-            ),
-          ],
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(selected ? selectedIcon : icon, size: 23, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+              const SizedBox(height: 2),
+              Text(label, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? scheme.primary : scheme.onSurfaceVariant)),
+            ]),
+          ),
         ),
       ),
     );
