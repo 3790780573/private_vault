@@ -22,7 +22,7 @@ class PrivateVaultApp extends StatelessWidget {
     return ValueListenableBuilder<VaultPreferences>(
       valueListenable: VaultPreferencesStore.changes,
       builder: (context, preferences, _) => MaterialApp(
-        title: '暗匣·私密相册',
+        title: '相匣',
         debugShowCheckedModeBanner: false,
         themeMode: switch (preferences.appearance) {
           AppearanceMode.system => ThemeMode.system,
