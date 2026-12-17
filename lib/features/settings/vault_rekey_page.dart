@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
@@ -5,8 +7,12 @@ import '../../core/vault_rekey_bridge.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/recovery_key_field.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_numeric_pad.dart';
 import '../../ui/widgets/vault_secondary_page.dart';
 import '../library/library_controller.dart';
+
+enum _RekeyStep { proof, newMaster, newUnlock, oldTrash, newTrash }
 
 class VaultRekeyPage extends StatefulWidget {
   const VaultRekeyPage({super.key, this.controller, this.bridge});
@@ -27,11 +33,14 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   final _recoveryConfirm = TextEditingController();
   late final VaultRekeyBridge _bridge;
   String _proof = 'master';
-  String _method = 'pin6';
+  _RekeyStep _step = _RekeyStep.proof;
   VaultRekeyPlan? _plan;
   String? _error;
+  String? _localError;
   bool _busy = false;
   bool _done = false;
+  bool _reloadFailed = false;
+  Timer? _advance;
 
   @override
   void initState() {
@@ -42,6 +51,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
 
   @override
   void dispose() {
+    _advance?.cancel();
     final plan = _plan;
     if (plan != null) _bridge.discard(plan.planId).ignore();
     _current.dispose();
@@ -54,12 +64,6 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   }
 
   bool _isPin(String value) => RegExp(r'^\d{6}$').hasMatch(value);
-
-  bool _isPattern(String value) {
-    if (!RegExp(r'^[0-8](-[0-8]){3,8}$').hasMatch(value)) return false;
-    final nodes = value.split('-');
-    return nodes.toSet().length == nodes.length;
-  }
 
   String _message(Object error) {
     if (error is VaultBridgeException) {
@@ -75,6 +79,115 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     return '重建失败，请重试';
   }
 
+  String? get _visibleError => _localError ?? _error;
+
+  void _clearError() {
+    _error = null;
+    _localError = null;
+  }
+
+  void _go(_RekeyStep next) {
+    _advance?.cancel();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step = next;
+      _clearError();
+    });
+  }
+
+  void _previous() {
+    if (_busy) return;
+    final previous = switch (_step) {
+      _RekeyStep.proof => _RekeyStep.proof,
+      _RekeyStep.newMaster => _RekeyStep.proof,
+      _RekeyStep.newUnlock => _RekeyStep.newMaster,
+      _RekeyStep.oldTrash => _RekeyStep.newUnlock,
+      _RekeyStep.newTrash => _RekeyStep.oldTrash,
+    };
+    if (previous == _step) return;
+    if (_step == _RekeyStep.newUnlock) _oldTrash.clear();
+    if (_step == _RekeyStep.oldTrash) _newTrash.clear();
+    if (_step == _RekeyStep.newTrash) _newTrash.clear();
+    _go(previous);
+  }
+
+  void _switchProof(String proof) {
+    if (_busy || _proof == proof) return;
+    setState(() {
+      _proof = proof;
+      _current.clear();
+      _clearError();
+    });
+  }
+
+  void _continueProof() {
+    if (_busy) return;
+    final value = _current.text.trim();
+    if (value.isEmpty) {
+      setState(() => _localError = _proof == 'master' ? '请输入当前主密码' : '请输入当前恢复密钥');
+      return;
+    }
+    _go(_RekeyStep.newMaster);
+  }
+
+  void _continueNewMaster() {
+    if (_busy) return;
+    if (_newMaster.text.trim().length < 8) {
+      setState(() => _localError = '新主密码至少八个字符');
+      return;
+    }
+    _go(_RekeyStep.newUnlock);
+  }
+
+  String get _activePin => switch (_step) {
+    _RekeyStep.newUnlock => _newUnlock.text,
+    _RekeyStep.oldTrash => _oldTrash.text,
+    _RekeyStep.newTrash => _newTrash.text,
+    _ => '',
+  };
+  TextEditingController get _activeController => switch (_step) {
+    _RekeyStep.newUnlock => _newUnlock,
+    _RekeyStep.oldTrash => _oldTrash,
+    _RekeyStep.newTrash => _newTrash,
+    _ => _newUnlock,
+  };
+
+  void _append(String digit) {
+    if (_busy || _activePin.length >= 6) return;
+    final controller = _activeController;
+    controller.text = '${controller.text}$digit';
+    controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    setState(_clearError);
+    if (controller.text.length == 6) {
+      _advance?.cancel();
+      _advance = Timer(const Duration(milliseconds: 180), _advanceAfterPin);
+    }
+  }
+
+  void _backspace() {
+    if (_busy || _activePin.isEmpty) return;
+    final controller = _activeController;
+    controller.text = controller.text.substring(0, controller.text.length - 1);
+    controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    setState(_clearError);
+  }
+
+  void _advanceAfterPin() {
+    if (!mounted || _busy) return;
+    switch (_step) {
+      case _RekeyStep.newUnlock:
+        setState(() { _step = _RekeyStep.oldTrash; _clearError(); });
+      case _RekeyStep.oldTrash:
+        _newTrash.clear();
+        setState(() { _step = _RekeyStep.newTrash; _clearError(); });
+      case _RekeyStep.newTrash:
+        _begin();
+      case _RekeyStep.proof:
+      case _RekeyStep.newMaster:
+        break;
+    }
+  }
+
   Future<void> _begin() async {
     if (_busy) return;
     final currentSecret = _current.text.trim();
@@ -83,29 +196,28 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     final oldTrash = _oldTrash.text;
     final newTrash = _newTrash.text;
     String? error;
-    if (widget.controller == null && _proof != 'recovery') {
-      error = '从锁屏找回时请选择“当前恢复密钥”';
-    } else if (currentSecret.isEmpty) {
+    if (currentSecret.isEmpty) {
       error = _proof == 'master' ? '请输入当前主密码' : '请输入当前恢复密钥';
     } else if (newMaster.trim().length < 8) {
       error = '新主密码至少八个字符';
-    } else if (!(_method == 'pin6' ? _isPin(newUnlock) : _isPattern(newUnlock))) {
-      error = _method == 'pin6' ? '新解锁密码必须是六位数字' : '请填写至少四个不重复节点的图案，如 0-4-8-2';
+    } else if (!_isPin(newUnlock)) {
+      error = '新解锁密码必须是六位数字';
     } else if (!_isPin(oldTrash) || !_isPin(newTrash)) {
       error = '旧回收站密码和新回收站密码都必须是六位数字';
     }
     if (error != null) {
-      setState(() => _error = error);
+      setState(() => _localError = error);
       return;
     }
-    setState(() { _busy = true; _error = null; _done = false; });
+    FocusScope.of(context).unfocus();
+    setState(() { _busy = true; _clearError(); _done = false; });
     try {
       final plan = await _bridge.begin(
         proof: _proof,
         currentSecret: currentSecret,
         newMasterPassword: newMaster,
         newUnlockSecret: newUnlock,
-        newUnlockMethod: _method,
+        newUnlockMethod: 'pin6',
         newTrashPin: newTrash,
         oldTrashPin: oldTrash,
       );
@@ -124,7 +236,18 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
       await _bridge.discard(plan.planId);
     } catch (_) {}
     if (!mounted) return;
-    setState(() { _plan = null; _recoveryConfirm.clear(); _error = null; });
+    setState(() {
+      _plan = null;
+      _recoveryConfirm.clear();
+      _current.clear();
+      _newMaster.clear();
+      _newUnlock.clear();
+      _oldTrash.clear();
+      _newTrash.clear();
+      _proof = widget.controller == null ? 'recovery' : 'master';
+      _step = _RekeyStep.proof;
+      _clearError();
+    });
   }
 
   Future<void> _confirmAndCommit() async {
@@ -132,10 +255,11 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     if (plan == null || _busy) return;
     final entered = _recoveryConfirm.text.trim();
     if (entered.isEmpty) {
-      setState(() => _error = '请输入新的恢复密钥');
+      setState(() => _localError = '请输入新的恢复密钥');
       return;
     }
-    setState(() { _busy = true; _error = null; });
+    FocusScope.of(context).unfocus();
+    setState(() { _busy = true; _clearError(); });
     var reloadFailed = false;
     try {
       await _bridge.confirm(plan.planId, entered);
@@ -169,14 +293,9 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
         _newUnlock.clear();
         _oldTrash.clear();
         _newTrash.clear();
-        _done = !reloadFailed;
-        if (reloadFailed) _error = '密钥已重建，但刷新主库失败，请立即完全退出并重新打开应用。';
+        _done = true;
+        _reloadFailed = reloadFailed;
       });
-      if (!reloadFailed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('密钥重建完成。旧备份不能再用新凭据打开，请立即导出新备份。')),
-        );
-      }
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
@@ -184,87 +303,239 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     }
   }
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 6),
-    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-  );
+  Widget _errorText(BuildContext context) {
+    final message = _visibleError;
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).colorScheme.error, height: 1.35),
+      ),
+    );
+  }
 
-  Widget _field(TextEditingController controller, String label, {bool obscure = false}) => TextField(
-    controller: controller,
-    enabled: !_busy,
-    obscureText: obscure,
-    decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-  );
+  Widget _heading(String title, String subtitle) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(children: [
+        Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.45),
+        ),
+      ]),
+    );
+  }
 
-  Widget _errorText(BuildContext context) => Text(
-    _error ?? '',
-    style: TextStyle(color: Theme.of(context).colorScheme.error),
-  );
+  Widget _glassField({
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    bool obscure = false,
+    ValueChanged<String>? onSubmitted,
+  }) {
+    return VaultGlassSurface(
+      kind: 'card',
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: TextField(
+        controller: controller,
+        enabled: !_busy,
+        obscureText: obscure,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
+        onSubmitted: onSubmitted,
+        decoration: InputDecoration(labelText: label, hintText: hint, border: InputBorder.none),
+      ),
+    );
+  }
 
-  Widget _form(bool recoveryStage) {
-    final plan = _plan;
-    if (recoveryStage && plan != null) return Column(children: [
-      const Text('请抄下新的恢复密钥。它只显示这一次，旧恢复密钥将在完成后失效。'),
-      const SizedBox(height: 16),
-      SelectableText(plan.recoveryKeyDisplay, textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 22, letterSpacing: 1.5)),
-      const SizedBox(height: 20),
-      RecoveryKeyField(controller: _recoveryConfirm, enabled: !_busy),
-      if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: _errorText(context)),
-      const SizedBox(height: 12),
-      VaultGlassButton(label: _busy ? '正在重加密…' : '我已抄写，确认并重加密',
-        onPressed: _busy ? null : _confirmAndCommit, expanded: true),
-      TextButton(onPressed: _busy ? null : _cancel, child: const Text('取消这次重建')),
-    ]);
+  Widget _pinPane() {
+    final scheme = Theme.of(context).colorScheme;
+    final pin = _activePin;
+    final error = _visibleError;
+    final hint = switch (_step) {
+      _RekeyStep.newUnlock => '六位数字，之后用它解锁相匣',
+      _RekeyStep.oldTrash => '请输入当前回收站密码',
+      _RekeyStep.newTrash => '新的六位回收站密码',
+      _ => '',
+    };
     return Column(children: [
-      if (_done) Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text('密钥重建完成，主库内容已重新加密。', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+      VaultGlassSurface(
+        kind: 'card',
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          VaultPinDots(length: pin.length, error: error != null),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 22,
+            child: Text(
+              error ?? hint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: error != null ? scheme.error : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          VaultNumericPad(onDigit: _append, onBackspace: _backspace, enabled: !_busy),
+        ]),
       ),
-      _heading('先验证当前身份'),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'master', label: Text('当前主密码')),
-          ButtonSegment(value: 'recovery', label: Text('当前恢复密钥')),
-        ],
-        selected: {_proof},
-        onSelectionChanged: _busy ? null : (value) => setState(() { _proof = value.first; _current.clear(); _error = null; }),
-      ),
-      const SizedBox(height: 8),
-      _field(_current, _proof == 'master' ? '当前主密码' : '当前恢复密钥', obscure: _proof == 'master'),
-      _heading('设置全新凭据'),
-      _field(_newMaster, '新主密码（至少八位）', obscure: true),
-      const SizedBox(height: 8),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'pin6', label: Text('六位数字')),
-          ButtonSegment(value: 'pattern', label: Text('滑动图案')),
-        ],
-        selected: {_method},
-        onSelectionChanged: _busy ? null : (value) => setState(() { _method = value.first; _newUnlock.clear(); }),
-      ),
-      const SizedBox(height: 8),
-      _field(_newUnlock, _method == 'pin6' ? '新六位解锁密码' : '新图案，如 0-4-8-2', obscure: _method == 'pin6'),
-      const SizedBox(height: 8),
-      _field(_oldTrash, '当前回收站六位密码', obscure: true),
-      const SizedBox(height: 8),
-      _field(_newTrash, '新回收站六位密码', obscure: true),
-      if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: _errorText(context)),
-      const SizedBox(height: 12),
-      VaultGlassButton(label: _busy ? '正在处理…' : '生成新的恢复密钥',
-        onPressed: _busy ? null : _begin, expanded: true),
+      const SizedBox(height: 10),
+      VaultGlassButton(label: '上一步', onPressed: _busy ? null : _previous, expanded: true),
     ]);
+  }
+
+  Widget _proofContent() {
+    final theme = Theme.of(context);
+    final recovery = _proof == 'recovery';
+    return Column(children: [
+      if (widget.controller != null) ...[
+        VaultGlassSurface(
+          kind: 'capsule',
+          padding: const EdgeInsets.all(3),
+          child: CupertinoSlidingSegmentedControl<String>(
+            backgroundColor: Colors.transparent,
+            thumbColor: theme.colorScheme.onSurface.withAlpha(24),
+            groupValue: _proof,
+            onValueChanged: (value) {
+              if (_busy || value == null) return;
+              _switchProof(value);
+            },
+            children: const {
+              'master': Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('当前主密码')),
+              'recovery': Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('当前恢复密钥')),
+            },
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (recovery)
+        VaultGlassSurface(
+          kind: 'card',
+          padding: const EdgeInsets.all(12),
+          child: RecoveryKeyField(controller: _current, enabled: !_busy, label: '当前恢复密钥'),
+        )
+      else
+        _glassField(
+          controller: _current,
+          label: '当前主密码',
+          obscure: true,
+          onSubmitted: (_) => _busy ? null : _continueProof(),
+        ),
+      _errorText(context),
+      const SizedBox(height: 16),
+      VaultGlassButton(label: '继续', onPressed: _busy ? null : _continueProof, expanded: true),
+    ]);
+  }
+
+  Widget _form() {
+    final (title, subtitle) = switch (_step) {
+      _RekeyStep.proof => (
+          _proof == 'master' ? '验证当前身份' : '用恢复密钥找回',
+          _proof == 'master' ? '输入当前主密码，确认是你本人在操作。' : '输入当前恢复密钥，验证后可以重设全部凭据。',
+        ),
+      _RekeyStep.newMaster => ('设置新主密码', '至少八个字符，不要复用苹果账户密码。'),
+      _RekeyStep.newUnlock => ('设置新解锁密码', '统一使用六位数字密码。'),
+      _RekeyStep.oldTrash => ('验证当前回收站密码', '回收站使用独立密码，请输入当前六位密码。'),
+      _RekeyStep.newTrash => ('设置新回收站密码', '再设置一组独立于解锁密码的六位数字密码。'),
+    };
+    final Widget content = switch (_step) {
+      _RekeyStep.proof => _proofContent(),
+      _RekeyStep.newMaster => Column(children: [
+          _glassField(
+            controller: _newMaster,
+            label: '新主密码（至少八位）',
+            obscure: true,
+            onSubmitted: (_) => _busy ? null : _continueNewMaster(),
+          ),
+          _errorText(context),
+          const SizedBox(height: 16),
+          VaultGlassButton(label: '继续', onPressed: _busy ? null : _continueNewMaster, expanded: true),
+          const SizedBox(height: 10),
+          VaultGlassButton(label: '上一步', onPressed: _busy ? null : _previous, expanded: true),
+        ]),
+      _RekeyStep.newUnlock || _RekeyStep.oldTrash || _RekeyStep.newTrash => _pinPane(),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_heading(title, subtitle), content]);
+  }
+
+  Widget _recoveryContent(VaultRekeyPlan plan) {
+    return Column(children: [
+      const Icon(Icons.key_rounded, size: 40),
+      const SizedBox(height: 12),
+      Text('保存新的恢复密钥', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      const Text('它只显示这一次，旧恢复密钥将在完成后失效。请先抄写，再重新输入以确认。', textAlign: TextAlign.center),
+      const SizedBox(height: 16),
+      VaultGlassSurface(
+        kind: 'card',
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+        child: SelectableText(
+          plan.recoveryKeyDisplay,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 21, height: 1.5, letterSpacing: 1.4, fontWeight: FontWeight.w600),
+        ),
+      ),
+      const SizedBox(height: 16),
+      VaultGlassSurface(
+        kind: 'card',
+        padding: const EdgeInsets.all(12),
+        child: RecoveryKeyField(controller: _recoveryConfirm, enabled: !_busy),
+      ),
+      _errorText(context),
+      const SizedBox(height: 14),
+      VaultGlassButton(
+        label: _busy ? '正在重加密…' : '我已抄写，确认并重加密',
+        onPressed: _busy ? null : _confirmAndCommit,
+        expanded: true,
+      ),
+      const SizedBox(height: 10),
+      VaultGlassButton(label: '取消这次重建', onPressed: _busy ? null : _cancel, expanded: true),
+    ]);
+  }
+
+  Widget _successContent() {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+      children: [
+        Icon(_reloadFailed ? Icons.warning_amber_rounded : Icons.verified_user_rounded, size: 68, color: theme.colorScheme.primary),
+        const SizedBox(height: 18),
+        Text('密钥已重建', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Text(
+          _reloadFailed
+              ? '密钥已重建，但刷新主库失败，请立即完全退出并重新打开应用。'
+              : '主库与回收站内容已重新加密。旧备份不能再用新凭据打开，请立即导出新备份。',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(height: 1.5, color: _reloadFailed ? theme.colorScheme.error : null),
+        ),
+        const SizedBox(height: 24),
+        VaultGlassButton(label: '完成', onPressed: () => Navigator.of(context).pop(true), expanded: true),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_done) {
+      return VaultSecondaryPage(title: '密钥已重建', child: _successContent());
+    }
+    final plan = _plan;
     return VaultSecondaryPage(
       title: '重建保险库密钥',
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
-        const Text('这会重新生成保险库密钥，并重新加密全部主库和回收站内容。旧备份不能再使用新凭据打开，完成后请立即导出新备份。'),
-        const SizedBox(height: 10),
-        _form(_plan != null),
-      ]),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 26),
+        children: plan == null
+            ? [const Text('这会重新生成保险库密钥，并重新加密全部主库和回收站内容。旧备份不能再使用新凭据打开，完成后请立即导出新备份。', textAlign: TextAlign.center), const SizedBox(height: 22), _form()]
+            : [_recoveryContent(plan)],
+      ),
     );
   }
 }
