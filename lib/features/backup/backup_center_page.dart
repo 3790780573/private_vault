@@ -99,7 +99,7 @@ class _BackupCenterPageState extends State<BackupCenterPage> {
           ),
           VaultGlassSurface(
             kind: 'card',
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.verified_user_outlined, size: 22),
@@ -129,7 +129,7 @@ class _BackupCenterPageState extends State<BackupCenterPage> {
           ),
           VaultGlassSurface(
             kind: 'card',
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.save_alt_rounded, size: 22),

@@ -262,7 +262,7 @@ class _SetupPageState extends State<SetupPage> {
     return Column(children: [
       VaultGlassSurface(
         kind: 'card',
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: TextField(
           controller: _master,
           enabled: !busy,
@@ -341,7 +341,7 @@ class _SetupPageState extends State<SetupPage> {
             const SizedBox(height: 18),
             VaultGlassSurface(
               kind: 'card',
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: RecoveryKeyField(controller: _confirm, enabled: !busy),
             ),
             _errorText(),

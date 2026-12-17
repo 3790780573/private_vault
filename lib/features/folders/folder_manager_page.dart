@@ -89,7 +89,6 @@ class FolderManagerPage extends StatelessWidget {
         builder: (context, _) {
           final folders = controller.folders;
           final maxHeight = MediaQuery.sizeOf(context).height * 0.58;
-          final contentHeight = folders.isEmpty ? 96.0 : folders.length * 72.0 + 8.0;
           return Column(
             children: [
               if (controller.error != null)
@@ -105,16 +104,20 @@ class FolderManagerPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
                   child: Align(
                     alignment: Alignment.topCenter,
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: contentHeight < maxHeight ? contentHeight : maxHeight,
-                      child: VaultGlassSurface(
-                        kind: 'card',
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: folders.isEmpty
-                            ? const Center(child: Text('还没有文件夹'))
-                            : ReorderableListView.builder(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: 128, maxHeight: maxHeight),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: VaultGlassSurface(
+                          kind: 'card',
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: folders.isEmpty
+                              ? const SizedBox(
+                                  height: 88,
+                                  child: Center(child: Text('还没有文件夹')),
+                                )
+                              : ReorderableListView.builder(
+                                shrinkWrap: true,
                                 itemCount: folders.length,
                                 onReorder: (oldIndex, newIndex) => _reorder(context, folders, oldIndex, newIndex),
                                 itemBuilder: (context, index) {
@@ -143,6 +146,7 @@ class FolderManagerPage extends StatelessWidget {
                                   );
                                 },
                               ),
+                        ),
                       ),
                     ),
                   ),

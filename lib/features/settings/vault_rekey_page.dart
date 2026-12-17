@@ -381,7 +381,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   }) {
     return VaultGlassSurface(
       kind: 'card',
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: TextField(
         controller: controller,
         enabled: !_busy,
