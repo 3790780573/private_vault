@@ -128,6 +128,18 @@ class LibraryController extends ChangeNotifier {
       _trash = _trash.copyWith(items: [..._trash.items, TrashItemRecord(item: item, deletedAtUtcMs: nowMs)], revision: _trash.revision + 1);
     });
   }
+  bool deleteItems({required Iterable<String> itemIds, required int nowMs}) {
+    if (!_trashReady) { _error = '请先进入回收站并输入回收站密码'; notifyListeners(); return false; }
+    final ids = itemIds.toSet();
+    if (ids.isEmpty) return false;
+    return _apply(() {
+      final moving = _library.items.where((item) => ids.contains(item.id)).toList();
+      if (moving.length != ids.length) throw FolderRuleError.itemNotFound;
+      if (moving.any((item) => _trash.items.any((entry) => entry.item.id == item.id))) throw TrashRuleError.duplicateId;
+      _library = _library.copyWith(items: _library.items.where((item) => !ids.contains(item.id)).toList(), revision: _library.revision + 1);
+      _trash = _trash.copyWith(items: [..._trash.items, ...moving.map((item) => TrashItemRecord(item: item, deletedAtUtcMs: nowMs))], revision: _trash.revision + 1);
+    });
+  }
   VaultItemRecord? purgeTrashItem(String itemId) {
     final result = TrashRules.removeMany(_trash, {itemId});
     if (result.removed.isEmpty) { _error = '回收站条目不存在'; notifyListeners(); return null; }

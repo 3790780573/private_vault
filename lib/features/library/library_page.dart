@@ -8,12 +8,27 @@ import '../../ui/widgets/vault_glass_controls.dart';
 import '../folders/folder_manager_page.dart';
 import 'library_controller.dart';
 import 'vault_thumbnail_image.dart';
-class LibraryPage extends StatelessWidget {
+
+enum _LibraryMenuAction { delete, select }
+
+class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.controller, required this.onImport, this.onManageFolders, this.dataBridge});
   final LibraryController controller;
   final VoidCallback onImport;
   final VoidCallback? onManageFolders;
   final VaultDataBridge? dataBridge;
+  @override
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  final Set<String> _selected = {};
+  LibraryController get controller => widget.controller;
+  VoidCallback get onImport => widget.onImport;
+  VoidCallback? get onManageFolders => widget.onManageFolders;
+  VaultDataBridge? get dataBridge => widget.dataBridge;
+  bool get _selecting => _selected.isNotEmpty;
+
   String _categoryLabel(MediaCategory category) {
     return switch (category) { MediaCategory.photo => '照片', MediaCategory.video => '视频', MediaCategory.file => '文件' };
   }
@@ -55,6 +70,75 @@ class LibraryPage extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(controller.error ?? '删除失败')));
     }
   }
+  void _toggleSelection(String itemId) {
+    setState(() {
+      if (!_selected.add(itemId)) _selected.remove(itemId);
+    });
+  }
+  void _cancelSelection() => setState(_selected.clear);
+  void _selectAll() => setState(() {
+    _selected
+      ..clear()
+      ..addAll(controller.visibleItems.map((item) => item.id));
+  });
+  Future<void> _showItemMenu(BuildContext context, VaultItemRecord item) async {
+    final action = await showModalBottomSheet<_LibraryMenuAction>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: VaultGlassSurface(
+            kind: 'card',
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: const Text('移到回收站'),
+                onTap: () => Navigator.pop(sheetContext, _LibraryMenuAction.delete),
+              ),
+              ListTile(
+                leading: const Icon(Icons.checklist_rounded),
+                title: const Text('选择多项'),
+                onTap: () => Navigator.pop(sheetContext, _LibraryMenuAction.select),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == _LibraryMenuAction.delete) {
+      await _deleteItem(context, item);
+    } else if (action == _LibraryMenuAction.select) {
+      setState(() => _selected.add(item.id));
+    }
+  }
+  Future<void> _deleteSelected() async {
+    if (_selected.isEmpty) return;
+    final count = _selected.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => VaultGlassDialog(
+        title: Text('将所选 $count 项移到回收站？', style: Theme.of(dialogContext).textTheme.titleLarge),
+        content: const Text('之后可以在回收站恢复。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          VaultGlassButton(label: '移到回收站', onPressed: () => Navigator.pop(dialogContext, true)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final moved = controller.deleteItems(itemIds: _selected, nowMs: DateTime.now().millisecondsSinceEpoch);
+    if (!moved) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(controller.error ?? '删除失败')));
+      return;
+    }
+    if (mounted) setState(_selected.clear);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(animation: controller, builder: (context, _) {
@@ -70,8 +154,9 @@ class LibraryPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
+                  if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('暗匣·私密相册', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(_selecting ? '已选择 ${_selected.length} 项' : '暗匣·私密相册', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,
@@ -83,36 +168,42 @@ class LibraryPage extends StatelessWidget {
                       ),
                     ),
                   ])),
-                  IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
+                  if (_selecting) ...[
+                    IconButton(tooltip: '全选', onPressed: _selectAll, icon: const Icon(Icons.select_all_rounded)),
+                    IconButton(tooltip: '移到回收站', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
+                  ] else
+                    IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
                 ]),
-                const SizedBox(height: 8),
-                VaultGlassSurface(
-                  kind: 'capsule',
-                  padding: const EdgeInsets.all(3),
-                  child: SegmentedButton<MediaCategory>(
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.onSurface.withAlpha(22) : Colors.transparent),
-                      foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
-                      side: const WidgetStatePropertyAll(BorderSide.none),
-                      elevation: const WidgetStatePropertyAll(0),
-                    ),
-                    segments: [for (final category in MediaCategory.values) ButtonSegment(value: category, label: Text(_categoryLabel(category)))],
-                    selected: {controller.category},
-                    onSelectionChanged: (value) => controller.selectCategory(value.first),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 36,
-                  child: VaultGlassSurface(
+                if (!_selecting) ...[
+                  const SizedBox(height: 8),
+                  VaultGlassSurface(
                     kind: 'capsule',
-                    child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
-                      _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
-                      for (final folder in controller.folders)
-                        _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
-                    ]),
+                    padding: const EdgeInsets.all(3),
+                    child: SegmentedButton<MediaCategory>(
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.onSurface.withAlpha(22) : Colors.transparent),
+                        foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+                        side: const WidgetStatePropertyAll(BorderSide.none),
+                        elevation: const WidgetStatePropertyAll(0),
+                      ),
+                      segments: [for (final category in MediaCategory.values) ButtonSegment(value: category, label: Text(_categoryLabel(category)))],
+                      selected: {controller.category},
+                      onSelectionChanged: (value) => controller.selectCategory(value.first),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 36,
+                    child: VaultGlassSurface(
+                      kind: 'capsule',
+                      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+                        _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
+                        for (final folder in controller.folders)
+                          _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
+                      ]),
+                    ),
+                  ),
+                ],
               ]),
             ),
           ),
@@ -133,7 +224,14 @@ class LibraryPage extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return _ListItemTile(item: item, onTap: () => _open(context, item), onLongPress: () => _deleteItem(context, item));
+                      return _ListItemTile(
+                        item: item,
+                        selecting: _selecting,
+                        selected: _selected.contains(item.id),
+                        onTap: () => _selecting ? _toggleSelection(item.id) : _open(context, item),
+                        onLongPress: () => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item),
+                        onMore: () => _showItemMenu(context, item),
+                      );
                     },
                   );
                 }
@@ -141,13 +239,22 @@ class LibraryPage extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   itemCount: items.length,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1),
-                  itemBuilder: (context, index) => _ItemTile(item: items[index], onTap: () => _open(context, items[index]), onLongPress: () => _deleteItem(context, items[index])),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return _ItemTile(
+                      item: item,
+                      selecting: _selecting,
+                      selected: _selected.contains(item.id),
+                      onTap: () => _selecting ? _toggleSelection(item.id) : _open(context, item),
+                      onLongPress: () => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item),
+                    );
+                  },
                 );
               },
             ),
           ),
         ])),
-        floatingActionButton: VaultGlassButton(onPressed: onImport, icon: Icons.add_rounded, label: '导入'),
+        floatingActionButton: _selecting ? null : VaultGlassButton(onPressed: onImport, icon: Icons.add_rounded, label: '导入'),
       );
     });
   }
@@ -170,9 +277,27 @@ class LibraryPage extends StatelessWidget {
     );
   }
 }
+
+Widget _selectionBadge(BuildContext context, {required bool selecting, required bool selected}) {
+  if (!selecting) return const SizedBox.shrink();
+  final scheme = Theme.of(context).colorScheme;
+  return Align(
+    alignment: Alignment.topRight,
+    child: Container(
+      width: 24,
+      height: 24,
+      margin: const EdgeInsets.all(4),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.black38, border: Border.all(color: Colors.white, width: 1.5)),
+      child: selected ? Icon(Icons.check_rounded, size: 17, color: scheme.onPrimary) : null,
+    ),
+  );
+}
+
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.item, required this.onTap, required this.onLongPress});
+  const _ItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPress});
   final VaultItemRecord item;
+  final bool selecting;
+  final bool selected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   @override
@@ -183,17 +308,24 @@ class _ItemTile extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        child: VaultThumbnailImage(item: item),
+        child: Stack(fit: StackFit.expand, children: [
+          VaultThumbnailImage(item: item),
+          if (selected) const ColoredBox(color: Color(0x33000000)),
+          _selectionBadge(context, selecting: selecting, selected: selected),
+        ]),
       ),
     );
   }
 }
 
 class _ListItemTile extends StatelessWidget {
-  const _ListItemTile({required this.item, required this.onTap, required this.onLongPress});
+  const _ListItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPress, required this.onMore});
   final VaultItemRecord item;
+  final bool selecting;
+  final bool selected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final VoidCallback onMore;
 
   String get _date {
     final date = DateTime.fromMillisecondsSinceEpoch(item.importedAtUtcMs).toLocal();
@@ -203,27 +335,36 @@ class _ListItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: 92,
-      child: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 92,
-            height: 92,
-            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, onLongPress: onLongPress, child: VaultThumbnailImage(item: item)),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: SizedBox(
+        height: 92,
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 92,
+              height: 92,
+              child: Stack(fit: StackFit.expand, children: [
+                VaultThumbnailImage(item: item),
+                if (selected) const ColoredBox(color: Color(0x33000000)),
+                _selectionBadge(context, selecting: selecting, selected: selected),
+              ]),
+            ),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
-            const SizedBox(height: 4),
-            Text('${item.category.name == 'photo' ? '照片' : item.category.name == 'video' ? '视频' : '文件'} · $_date', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          ]),
-        ),
-        IconButton(tooltip: '更多操作', onPressed: onLongPress, icon: const Icon(Icons.more_horiz_rounded)),
-      ]),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              Text('${item.category.name == 'photo' ? '照片' : item.category.name == 'video' ? '视频' : '文件'} · $_date', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ]),
+          ),
+          if (!selecting) IconButton(tooltip: '更多操作', onPressed: onMore, icon: const Icon(Icons.more_horiz_rounded)),
+        ]),
+      ),
     );
   }
 }
