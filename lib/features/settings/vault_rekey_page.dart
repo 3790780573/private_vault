@@ -5,6 +5,7 @@ import '../../core/vault_rekey_bridge.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/recovery_key_field.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_secondary_page.dart';
 import '../library/library_controller.dart';
 
 class VaultRekeyPage extends StatefulWidget {
@@ -257,13 +258,13 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('重建保险库密钥')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+    return VaultSecondaryPage(
+      title: '重建保险库密钥',
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
         const Text('这会重新生成保险库密钥，并重新加密全部主库和回收站内容。旧备份不能再使用新凭据打开，完成后请立即导出新备份。'),
         const SizedBox(height: 10),
         _form(_plan != null),
-      ])),
+      ]),
     );
   }
 }

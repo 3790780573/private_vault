@@ -4,6 +4,8 @@ import '../../core/unlock_method_bridge.dart';
 import '../../core/vault_bridge.dart';
 import '../../ui/widgets/vault_numeric_pad.dart';
 import '../../ui/widgets/vault_pattern_pad.dart';
+import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_glass_surface.dart';
 import '../settings/vault_rekey_page.dart';
 
 class UnlockPage extends StatefulWidget {
@@ -122,9 +124,12 @@ class _UnlockPageState extends State<UnlockPage> {
     final editable = !_busy && _lockSeconds == 0;
     final showForgot = _failedAttempts >= 4 || _lockSeconds > 0;
     final status = _message ?? (_lockSeconds > 0 ? '请等待 $_lockSeconds 秒后再试' : '');
-    return Scaffold(body: SafeArea(child: ListView(
-      padding: const EdgeInsets.fromLTRB(28, 40, 28, 24),
-      children: [
+    return Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+      child: VaultGlassSurface(
+        kind: 'card',
+        padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
+        child: Column(children: [
         Icon(Icons.lock_rounded, size: 56, color: scheme.primary),
         const SizedBox(height: 14),
         Text(_patternMode ? '连接解锁图案' : '输入解锁密码', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
@@ -146,9 +151,10 @@ class _UnlockPageState extends State<UnlockPage> {
         ],
         if (showForgot) ...[
           const SizedBox(height: 8),
-          TextButton(onPressed: _busy ? null : _forgot, child: const Text('忘记解锁密码')),
+          VaultGlassButton(label: '忘记解锁密码', onPressed: _busy ? null : _forgot),
         ],
-      ],
-    )));
+        ]),
+      ),
+    ))));
   }
 }
