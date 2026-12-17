@@ -318,8 +318,10 @@ class LibraryIndex {
     required this.revision,
     required Iterable<FolderRecord> folders,
     required Iterable<VaultItemRecord> items,
+    Iterable<TrashItemRecord> pendingTrash = const [],
   }) : folders = List<FolderRecord>.unmodifiable(folders),
-       items = List<VaultItemRecord>.unmodifiable(items) {
+       items = List<VaultItemRecord>.unmodifiable(items),
+       pendingTrash = List<TrashItemRecord>.unmodifiable(pendingTrash) {
     validate();
   }
 
@@ -331,6 +333,7 @@ class LibraryIndex {
   final int revision;
   final List<FolderRecord> folders;
   final List<VaultItemRecord> items;
+  final List<TrashItemRecord> pendingTrash;
 
   void validate() {
     if (schemaVersion != currentSchemaVersion) {
@@ -382,6 +385,7 @@ class LibraryIndex {
     int? revision,
     Iterable<FolderRecord>? folders,
     Iterable<VaultItemRecord>? items,
+    Iterable<TrashItemRecord>? pendingTrash,
   }) {
     return LibraryIndex(
       schemaVersion: schemaVersion,
@@ -390,6 +394,7 @@ class LibraryIndex {
       revision: revision ?? this.revision,
       folders: folders ?? this.folders,
       items: items ?? this.items,
+      pendingTrash: pendingTrash ?? this.pendingTrash,
     );
   }
 
@@ -400,9 +405,11 @@ class LibraryIndex {
     'revision': revision,
     'folders': folders.map((f) => f.toJson()).toList(growable: false),
     'items': items.map((i) => i.toJson()).toList(growable: false),
+    'pending_trash': pendingTrash.map((e) => e.toJson()).toList(growable: false),
   };
 
   factory LibraryIndex.fromJson(Map<String, Object?> json) {
+    final pending = json['pending_trash'];
     return LibraryIndex(
       schemaVersion: _reqInt(json, 'schema_version'),
       vaultId: _reqNonEmpty(json, 'vault_id'),
@@ -414,6 +421,11 @@ class LibraryIndex {
       items: _reqList(json, 'items')
           .map((e) => VaultItemRecord.fromJson(_asMap(e, 'item')))
           .toList(growable: false),
+      pendingTrash: pending == null
+          ? const []
+          : (pending is List
+              ? pending.map((e) => TrashItemRecord.fromJson(_asMap(e, 'trash_item'))).toList(growable: false)
+              : throw const FormatException('pending_trash must be a list')),
     );
   }
 }

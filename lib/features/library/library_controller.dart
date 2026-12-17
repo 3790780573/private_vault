@@ -42,6 +42,19 @@ class LibraryController extends ChangeNotifier {
     _trash = trash; _trashReady = true; _error = null; notifyListeners();
   }
   void enableTrash() { _trashReady = true; _error = null; notifyListeners(); }
+  void mergePendingTrash() {
+    final pending = _library.pendingTrash;
+    if (pending.isEmpty) return;
+    final seen = _trash.items.map((entry) => entry.item.id).toSet();
+    final fresh = <TrashItemRecord>[];
+    for (final entry in pending) {
+      if (seen.add(entry.item.id)) fresh.add(entry);
+    }
+    _trash = _trash.copyWith(items: [..._trash.items, ...fresh], revision: _trash.revision + 1);
+    _library = _library.copyWith(pendingTrash: const [], revision: _library.revision + 1);
+    _error = null;
+    notifyListeners();
+  }
   void replaceIndexes({required LibraryIndex library, required TrashIndex trash}) {
     _library = library; _trash = trash; _error = null; notifyListeners();
   }
@@ -67,6 +80,21 @@ class LibraryController extends ChangeNotifier {
     return _apply(() {
       final result = TrashRules.restore(_library, _trash, itemId: itemId);
       _library = result.library; _trash = result.trash;
+    });
+  }
+  bool restoreTrashItems(Iterable<String> itemIds) {
+    final ids = itemIds.toSet();
+    if (ids.isEmpty) return false;
+    return _apply(() {
+      var library = _library;
+      var trash = _trash;
+      for (final id in ids) {
+        final result = TrashRules.restore(library, trash, itemId: id);
+        library = result.library;
+        trash = result.trash;
+      }
+      _library = library;
+      _trash = trash;
     });
   }
   List<VaultItemRecord> purgeTrash({required TrashRetention retention, required int nowMs}) {
@@ -119,31 +147,50 @@ class LibraryController extends ChangeNotifier {
     });
   }
   bool deleteItem({required String itemId, required int nowMs}) {
-    if (!_trashReady) { _error = '请先进入回收站并输入回收站密码'; notifyListeners(); return false; }
     if (!_library.items.any((i) => i.id == itemId)) { _error = '条目不存在'; notifyListeners(); return false; }
     return _apply(() {
       final item = _library.items.firstWhere((i) => i.id == itemId);
-      if (_trash.items.any((e) => e.item.id == itemId)) throw FolderRuleError.duplicateId;
-      _library = _library.copyWith(items: _library.items.where((i) => i.id != itemId).toList(), revision: _library.revision + 1);
-      _trash = _trash.copyWith(items: [..._trash.items, TrashItemRecord(item: item, deletedAtUtcMs: nowMs)], revision: _trash.revision + 1);
+      if (_trash.items.any((e) => e.item.id == itemId) || _library.pendingTrash.any((e) => e.item.id == itemId)) {
+        throw FolderRuleError.duplicateId;
+      }
+      final entry = TrashItemRecord(item: item, deletedAtUtcMs: nowMs);
+      final nextLibrary = _library.copyWith(items: _library.items.where((i) => i.id != itemId).toList(), revision: _library.revision + 1);
+      if (_trashReady) {
+        _library = nextLibrary;
+        _trash = _trash.copyWith(items: [..._trash.items, entry], revision: _trash.revision + 1);
+      } else {
+        _library = nextLibrary.copyWith(pendingTrash: [..._library.pendingTrash, entry]);
+      }
     });
   }
   bool deleteItems({required Iterable<String> itemIds, required int nowMs}) {
-    if (!_trashReady) { _error = '请先进入回收站并输入回收站密码'; notifyListeners(); return false; }
     final ids = itemIds.toSet();
     if (ids.isEmpty) return false;
     return _apply(() {
       final moving = _library.items.where((item) => ids.contains(item.id)).toList();
       if (moving.length != ids.length) throw FolderRuleError.itemNotFound;
-      if (moving.any((item) => _trash.items.any((entry) => entry.item.id == item.id))) throw TrashRuleError.duplicateId;
-      _library = _library.copyWith(items: _library.items.where((item) => !ids.contains(item.id)).toList(), revision: _library.revision + 1);
-      _trash = _trash.copyWith(items: [..._trash.items, ...moving.map((item) => TrashItemRecord(item: item, deletedAtUtcMs: nowMs))], revision: _trash.revision + 1);
+      if (moving.any((item) => _trash.items.any((entry) => entry.item.id == item.id) || _library.pendingTrash.any((entry) => entry.item.id == item.id))) {
+        throw TrashRuleError.duplicateId;
+      }
+      final entries = [for (final item in moving) TrashItemRecord(item: item, deletedAtUtcMs: nowMs)];
+      final nextLibrary = _library.copyWith(items: _library.items.where((item) => !ids.contains(item.id)).toList(), revision: _library.revision + 1);
+      if (_trashReady) {
+        _library = nextLibrary;
+        _trash = _trash.copyWith(items: [..._trash.items, ...entries], revision: _trash.revision + 1);
+      } else {
+        _library = nextLibrary.copyWith(pendingTrash: [..._library.pendingTrash, ...entries]);
+      }
     });
   }
   VaultItemRecord? purgeTrashItem(String itemId) {
     final result = TrashRules.removeMany(_trash, {itemId});
     if (result.removed.isEmpty) { _error = '回收站条目不存在'; notifyListeners(); return null; }
     _trash = result.trash; _error = null; notifyListeners(); return result.removed.single;
+  }
+  List<VaultItemRecord> purgeTrashItems(Iterable<String> itemIds) {
+    final result = TrashRules.removeMany(_trash, itemIds.toSet());
+    if (result.removed.isEmpty) { _error = '回收站条目不存在'; notifyListeners(); return const []; }
+    _trash = result.trash; _error = null; notifyListeners(); return result.removed;
   }
   bool _apply(void Function() operation) {
     try {

@@ -9,7 +9,6 @@ import '../../ui/widgets/vault_glass_controls.dart';
 import '../../ui/widgets/vault_motion.dart';
 import '../library/library_controller.dart';
 import '../library/vault_thumbnail_image.dart';
-import 'trash_confirm_dialog.dart';
 import 'trash_pin_gate.dart';
 
 enum _TrashMenuAction { restore, purge, select }
@@ -41,6 +40,7 @@ class _TrashPageState extends State<TrashPage> {
     if (!loadOk) { _toast('无法读取回收站，请重试'); return; }
     if (loaded != null) { widget.controller.replaceTrash(loaded); } else { widget.controller.enableTrash(); }
     if (!_listening) { widget.controller.addListener(_saveTrash); _listening = true; }
+    widget.controller.mergePendingTrash();
     final preferences = await VaultPreferencesStore().load();
     final removed = widget.controller.purgeTrash(
       retention: preferences.trashRetention,
@@ -101,6 +101,11 @@ class _TrashPageState extends State<TrashPage> {
                 row(Icons.restore_rounded, '恢复', _TrashMenuAction.restore),
                 row(Icons.delete_forever_outlined, '永久删除', _TrashMenuAction.purge, destructive: true),
                 row(Icons.checklist_rounded, '选择多项', _TrashMenuAction.select),
+                const Divider(height: 1),
+                ListTile(
+                  title: const Text('取消', textAlign: TextAlign.center),
+                  onTap: () => Navigator.pop(sheetContext),
+                ),
               ]),
             ),
           ),
@@ -120,18 +125,10 @@ class _TrashPageState extends State<TrashPage> {
   Future<void> _restoreSelected() async {
     if (_selected.isEmpty) return;
     final ids = _selected.toList(growable: false);
-    var restored = 0;
-    String? error;
-    for (final id in ids) {
-      if (widget.controller.restoreTrashItem(id)) {
-        restored++;
-      } else {
-        error = widget.controller.error;
-      }
-    }
+    final restored = widget.controller.restoreTrashItems(ids);
     if (!mounted) return;
     setState(_selected.clear);
-    _toast(restored == ids.length ? '已恢复 $restored 项' : '已恢复 $restored 项，其余失败${error == null ? '' : '：$error'}');
+    _toast(restored ? '已恢复 ${ids.length} 项' : (widget.controller.error ?? '恢复失败'));
   }
   Future<void> _deleteBlobs(List<VaultItemRecord> removed, String success) async {
     final ids = <String>[for (final item in removed) ...[item.blobId, if (item.thumbnailBlobId != null) item.thumbnailBlobId!]];
@@ -141,9 +138,23 @@ class _TrashPageState extends State<TrashPage> {
       _toast(result.failed > 0 ? '记录已删除，但有 ${result.failed} 个密文文件清理失败' : success);
     } catch (_) { _toast('记录已删除，但密文文件清理失败'); }
   }
+  Future<bool> _confirmPermanent({required String title, required String message, required String confirmLabel}) async {
+    final ok = await showVaultDialog<bool>(
+      context: context,
+      builder: (dialogContext) => VaultGlassDialog(
+        title: Text(title, style: Theme.of(dialogContext).textTheme.titleLarge),
+        content: Text(message, textAlign: TextAlign.center),
+        actions: [
+          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
+          VaultGlassButton(label: confirmLabel, onPressed: () => Navigator.pop(dialogContext, true)),
+        ],
+      ),
+    );
+    return ok == true;
+  }
   Future<void> _purge(VaultItemRecord item) async {
-    final ok = await showTrashPasswordConfirmDialog(
-      context, bridge: widget.bridge, title: '永久删除这一项？',
+    final ok = await _confirmPermanent(
+      title: '永久删除这一项？',
       message: '“${item.displayName}”将被永久删除，无法恢复。', confirmLabel: '永久删除',
     );
     if (!ok || !mounted) return;
@@ -154,16 +165,12 @@ class _TrashPageState extends State<TrashPage> {
   Future<void> _purgeSelected() async {
     final entries = widget.controller.trash.items.where((entry) => _selected.contains(entry.item.id)).toList();
     if (entries.isEmpty) return;
-    final ok = await showTrashPasswordConfirmDialog(
-      context, bridge: widget.bridge, title: '永久删除所选内容？',
+    final ok = await _confirmPermanent(
+      title: '永久删除所选内容？',
       message: '将永久删除选中的 ${entries.length} 项内容，且无法恢复。', confirmLabel: '永久删除',
     );
     if (!ok || !mounted) return;
-    final removed = <VaultItemRecord>[];
-    for (final entry in entries) {
-      final item = widget.controller.purgeTrashItem(entry.item.id);
-      if (item != null) removed.add(item);
-    }
+    final removed = widget.controller.purgeTrashItems(entries.map((entry) => entry.item.id));
     if (!mounted) return;
     setState(_selected.clear);
     if (removed.isEmpty) { _toast(widget.controller.error ?? '删除失败'); return; }
@@ -171,8 +178,8 @@ class _TrashPageState extends State<TrashPage> {
   }
   Future<void> _clear() async {
     if (widget.controller.trash.items.isEmpty) return;
-    final ok = await showTrashPasswordConfirmDialog(
-      context, bridge: widget.bridge, title: '清空回收站？',
+    final ok = await _confirmPermanent(
+      title: '清空回收站？',
       message: '这将永久删除回收站内的全部内容，且无法恢复。', confirmLabel: '确认清空',
     );
     if (!ok || !mounted) return;

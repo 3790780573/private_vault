@@ -104,6 +104,7 @@ class _BackupImportPageState extends State<BackupImportPage> {
       } else {
         widget.controller.enableTrash();
       }
+      widget.controller.mergePendingTrash();
       return true;
     } catch (_) {
       if (mounted) setState(() => _error = '无法读取回收站，请重试');
