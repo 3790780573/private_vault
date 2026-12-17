@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../domain/vault_models.dart';
+import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_secondary_page.dart';
 import '../library/library_controller.dart';
 import 'folder_dialogs.dart';
 
@@ -79,9 +82,9 @@ class FolderManagerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('${_label(controller.category)}文件夹')),
-      body: AnimatedBuilder(
+    return VaultSecondaryPage(
+      title: '${_label(controller.category)}文件夹',
+      child: AnimatedBuilder(
         animation: controller,
         builder: (context, _) {
           final folders = controller.folders;
@@ -96,45 +99,56 @@ class FolderManagerPage extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: ReorderableListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: folders.length,
-                  onReorder: (oldIndex, newIndex) => _reorder(context, folders, oldIndex, newIndex),
-                  itemBuilder: (context, index) {
-                    final folder = folders[index];
-                    return ListTile(
-                      key: ValueKey(folder.id),
-                      leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined),
-                      title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: '重命名',
-                            onPressed: () => _rename(context, folder),
-                            icon: const Icon(Icons.edit_outlined),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: VaultGlassSurface(
+                    kind: 'card',
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: ReorderableListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: folders.length,
+                      onReorder: (oldIndex, newIndex) => _reorder(context, folders, oldIndex, newIndex),
+                      itemBuilder: (context, index) {
+                        final folder = folders[index];
+                        return ListTile(
+                          key: ValueKey(folder.id),
+                          leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined, size: 22),
+                          title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: '重命名',
+                                onPressed: () => _rename(context, folder),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                              if (!folder.isDefault)
+                                IconButton(
+                                  tooltip: '删除',
+                                  onPressed: () => _delete(context, folder),
+                                  icon: const Icon(Icons.delete_outline_rounded),
+                                ),
+                            ],
                           ),
-                          if (!folder.isDefault)
-                            IconButton(
-                              tooltip: '删除',
-                              onPressed: () => _delete(context, folder),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                child: VaultGlassButton(
+                  label: '新建文件夹',
+                  icon: Icons.create_new_folder_outlined,
+                  onPressed: () => _add(context),
+                  expanded: true,
                 ),
               ),
             ],
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: '新建文件夹',
-        onPressed: () => _add(context),
-        child: const Icon(Icons.create_new_folder_outlined),
       ),
     );
   }

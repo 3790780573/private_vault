@@ -5,6 +5,8 @@ import '../../core/vault_data_bridge.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/recovery_key_field.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_secondary_page.dart';
 import '../library/library_controller.dart';
 import '../trash/trash_confirm_dialog.dart';
 
@@ -186,9 +188,9 @@ class _BackupImportPageState extends State<BackupImportPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final errorColor = theme.colorScheme.error;
-    return Scaffold(
-      appBar: AppBar(title: const Text('从备份恢复')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
+    return VaultSecondaryPage(
+      title: '从备份恢复',
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 28), children: [
         const Text('请选择 .vaultbackup 文件，同时输入主密码和恢复密钥。'),
         const SizedBox(height: 12),
         VaultGlassButton(
@@ -198,10 +200,16 @@ class _BackupImportPageState extends State<BackupImportPage> {
           expanded: true,
         ),
         const SizedBox(height: 12),
-        TextField(controller: _master, obscureText: true, enabled: !_busy,
-          decoration: const InputDecoration(labelText: '主密码', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        RecoveryKeyField(controller: _recovery, enabled: !_busy),
+        VaultGlassSurface(
+          kind: 'card',
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            TextField(controller: _master, obscureText: true, enabled: !_busy,
+              decoration: const InputDecoration(labelText: '主密码', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            RecoveryKeyField(controller: _recovery, enabled: !_busy),
+          ]),
+        ),
         if (_error != null)
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: errorColor))),
         const SizedBox(height: 16),
@@ -213,7 +221,7 @@ class _BackupImportPageState extends State<BackupImportPage> {
         ),
         if (_preview != null) Padding(
           padding: const EdgeInsets.only(top: 20),
-          child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: VaultGlassSurface(kind: 'card', padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('验证通过', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text('文件数量：${_preview!.fileCount}'),
@@ -222,7 +230,7 @@ class _BackupImportPageState extends State<BackupImportPage> {
             if (_preview!.trashItemCount > 0) Text('其中回收站：${_preview!.trashItemCount} 项'),
             const SizedBox(height: 8),
             const Text('验证通过。恢复时会尽量还原原文件夹名称，回收站中的内容也会放回回收站。'),
-          ]))),
+          ])),
         ),
         if (_preview != null) Padding(
           padding: const EdgeInsets.only(top: 12),
