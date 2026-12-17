@@ -38,6 +38,8 @@ class VaultDataBridge {
       'sha256': item.plaintextSha256Hex,
       'keyEpoch': item.keyEpoch,
       'category': item.category.wire,
+      'sizeBytes': item.sizeBytes,
+      'importedAtUtcMs': item.importedAtUtcMs,
     });
   }
 
