@@ -34,6 +34,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       return const _ArtCanvas(
         asset: 'assets/onboarding/page_1.jpg',
         canvasHeight: 1343,
+        semanticsLabel: '相匣，只属于你的私人空间',
         overlay: Stack(children: [
           Positioned(
             left: 350,
@@ -73,11 +74,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
       return const _ArtCanvas(
         asset: 'assets/onboarding/page_2.jpg',
         canvasHeight: 1342,
+        semanticsLabel: '有些瞬间，只想留给自己。把珍贵的回忆，好好收藏。',
       );
     }
     return const _ArtCanvas(
       asset: 'assets/onboarding/page_3.jpg',
       canvasHeight: 1345,
+      semanticsLabel: '你的照片，你做主。安心存放，只为自己而留。',
     );
   }
 
@@ -126,33 +129,40 @@ class _OnboardingPageState extends State<OnboardingPage> {
 }
 
 class _ArtCanvas extends StatelessWidget {
-  const _ArtCanvas({required this.asset, required this.canvasHeight, this.overlay});
+  const _ArtCanvas({required this.asset, required this.canvasHeight, required this.semanticsLabel, this.overlay});
 
   final String asset;
   final double canvasHeight;
+  final String semanticsLabel;
   final Widget? overlay;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: ColoredBox(
-        color: Colors.black,
-        child: FittedBox(
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
-          child: SizedBox(
-            width: 828,
-            height: canvasHeight,
-            child: Stack(fit: StackFit.expand, children: [
-              Image.asset(
-                asset,
-                fit: BoxFit.fill,
-                filterQuality: FilterQuality.high,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      child: ClipRect(
+        child: ExcludeSemantics(
+          child: ColoredBox(
+            color: Colors.black,
+            child: FittedBox(
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              child: SizedBox(
+                width: 828,
+                height: canvasHeight,
+                child: Stack(fit: StackFit.expand, children: [
+                  Image.asset(
+                    asset,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.high,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                  ),
+                  if (overlay != null) overlay!,
+                ]),
               ),
-              if (overlay != null) overlay!,
-            ]),
+            ),
           ),
         ),
       ),
