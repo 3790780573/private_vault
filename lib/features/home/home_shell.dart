@@ -26,6 +26,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
   int _index = 0;
+  final List<bool> _visited = [true, false, false];
   final Set<String> _notified = {};
   late final AnimationController _tabPosition = AnimationController.unbounded(vsync: this, value: 0);
 
@@ -51,7 +52,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   void _selectTab(int index) {
     if (_index == index) return;
     HapticFeedback.selectionClick();
-    setState(() => _index = index);
+    setState(() {
+      _index = index;
+      _visited[index] = true;
+    });
     _tabPosition.animateWith(SpringSimulation(
       _tabSpring,
       _tabPosition.value,
@@ -90,7 +94,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: [widget.library, widget.trash, widget.settings],
+        children: [
+          widget.library,
+          _visited[1] ? widget.trash : const SizedBox.shrink(),
+          _visited[2] ? widget.settings : const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,

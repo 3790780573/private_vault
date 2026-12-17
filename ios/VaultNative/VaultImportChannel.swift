@@ -181,10 +181,11 @@ final class VaultImportChannel {
 
     private func presentPicker(_ controller: UIViewController, from fallback: UIViewController) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self = self, self.pending != nil,
+            guard let self = self else { return }
+            guard self.pending != nil,
                   VaultSessionStore.shared.currentMaterial() != nil,
                   UIApplication.shared.applicationState == .active else {
-                self?.fail("picker_unavailable")
+                self.fail("picker_unavailable")
                 return
             }
             let top = self.topViewController() ?? fallback
