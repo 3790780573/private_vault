@@ -210,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 24),
               VaultGlassSurface(
                 kind: 'card',
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),

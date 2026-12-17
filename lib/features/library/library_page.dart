@@ -158,7 +158,7 @@ class _LibraryPageState extends State<LibraryPage> {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: VaultGlassSurface(
             kind: 'card',
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
@@ -304,7 +304,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 if (items.isEmpty) return const Center(child: Text('这里还没有内容'));
                 if (preferences.libraryLayout == LibraryLayout.list) {
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
                     itemCount: items.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
@@ -321,7 +321,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   );
                 }
                 return GridView.builder(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
                   itemCount: items.length,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 1),
                   itemBuilder: (context, index) {

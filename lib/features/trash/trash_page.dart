@@ -96,7 +96,7 @@ class _TrashPageState extends State<TrashPage> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: VaultGlassSurface(
               kind: 'card',
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 row(Icons.restore_rounded, '恢复', _TrashMenuAction.restore),
                 row(Icons.delete_forever_outlined, '永久删除', _TrashMenuAction.purge, destructive: true),
@@ -225,7 +225,7 @@ class _TrashPageState extends State<TrashPage> {
                         ]),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
                         itemCount: entries.length,
                         separatorBuilder: (_, __) => Divider(height: 1, indent: 96, endIndent: 12, color: scheme.onSurface.withAlpha(22)),
                         itemBuilder: (context, index) {
