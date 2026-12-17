@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
@@ -195,11 +196,11 @@ class _LibraryPageState extends State<LibraryPage> {
         body: SafeArea(bottom: false, child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-            child: VaultGlassSurface(
-              kind: 'card',
-              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              VaultGlassSurface(
+                kind: 'card',
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(children: [
                   if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_selecting ? '已选择 ${_selected.length} 项' : '相匣', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
@@ -222,50 +223,50 @@ class _LibraryPageState extends State<LibraryPage> {
                   ] else
                     IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
                 ]),
-                if (!_selecting) ...[
-                  const SizedBox(height: 8),
-                  VaultGlassSurface(
-                    kind: 'capsule',
-                    padding: const EdgeInsets.all(3),
-                    child: CupertinoSlidingSegmentedControl<MediaCategory>(
-                      backgroundColor: Colors.transparent,
-                      thumbColor: scheme.onSurface.withAlpha(24),
-                      groupValue: controller.category,
-                      padding: const EdgeInsets.all(2),
-                      onValueChanged: (value) {
-                        if (value != null) controller.selectCategory(value);
-                      },
-                      children: {
-                        for (final category in MediaCategory.values)
-                          category: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3),
-                            child: Text(
-                              _categoryLabel(category),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: controller.category == category ? FontWeight.w600 : FontWeight.w500,
-                                color: scheme.onSurface,
-                              ),
+              ),
+              if (!_selecting) ...[
+                const SizedBox(height: 8),
+                VaultGlassSurface(
+                  kind: 'capsule',
+                  padding: const EdgeInsets.all(3),
+                  child: CupertinoSlidingSegmentedControl<MediaCategory>(
+                    backgroundColor: Colors.transparent,
+                    thumbColor: scheme.onSurface.withAlpha(24),
+                    groupValue: controller.category,
+                    padding: const EdgeInsets.all(2),
+                    onValueChanged: (value) {
+                      if (value != null) controller.selectCategory(value);
+                    },
+                    children: {
+                      for (final category in MediaCategory.values)
+                        category: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Text(
+                            _categoryLabel(category),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: controller.category == category ? FontWeight.w600 : FontWeight.w500,
+                              color: scheme.onSurface,
                             ),
                           ),
-                      },
-                    ),
+                        ),
+                    },
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 36,
-                    child: VaultGlassSurface(
-                      kind: 'capsule',
-                      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
-                        _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
-                        for (final folder in controller.folders)
-                          _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
-                      ]),
-                    ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 36,
+                  child: VaultGlassSurface(
+                    kind: 'capsule',
+                    child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+                      _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
+                      for (final folder in controller.folders)
+                        _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
+                    ]),
                   ),
-                ],
-              ]),
-            ),
+                ),
+              ],
+            ]),
           ),
           if (controller.error != null)
             Padding(
@@ -319,19 +320,85 @@ class _LibraryPageState extends State<LibraryPage> {
     });
   }
   Widget _folderChip(BuildContext context, String label, bool selected, VoidCallback onTap) {
+    return _SpringFolderChip(label: label, selected: selected, onTap: onTap);
+  }
+}
+
+class _SpringFolderChip extends StatefulWidget {
+  const _SpringFolderChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SpringFolderChip> createState() => _SpringFolderChipState();
+}
+
+class _SpringFolderChipState extends State<_SpringFolderChip> with SingleTickerProviderStateMixin {
+  late final AnimationController _selection = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected ? 1 : 0,
+  );
+
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 300),
+    bounce: 0.18,
+  );
+
+  @override
+  void didUpdateWidget(covariant _SpringFolderChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected == widget.selected) return;
+    _selection.animateWith(SpringSimulation(
+      _spring,
+      _selection.value,
+      widget.selected ? 1.0 : 0.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Material(
-        color: selected ? scheme.onSurface.withAlpha(22) : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            child: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: scheme.onSurface)),
-          ),
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label: widget.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedBuilder(
+          animation: _selection,
+          builder: (context, _) {
+            final t = _selection.value.clamp(0.0, 1.0);
+            return Transform.scale(
+              scale: 1.0 + 0.025 * t,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Color.lerp(Colors.transparent, scheme.onSurface.withAlpha(24), t),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.lerp(FontWeight.w400, FontWeight.w600, t),
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
