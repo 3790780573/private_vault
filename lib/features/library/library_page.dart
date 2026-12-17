@@ -142,14 +142,19 @@ class _LibraryPageState extends State<LibraryPage> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
-                title: const Text('移到回收站'),
+                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                title: const Text('移到回收站', style: TextStyle(color: Colors.red)),
                 onTap: () => Navigator.pop(sheetContext, _LibraryMenuAction.delete),
               ),
               ListTile(
                 leading: const Icon(Icons.checklist_rounded),
                 title: const Text('选择多项'),
                 onTap: () => Navigator.pop(sheetContext, _LibraryMenuAction.select),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: const Text('取消', textAlign: TextAlign.center),
+                onTap: () => Navigator.pop(sheetContext),
               ),
             ]),
           ),

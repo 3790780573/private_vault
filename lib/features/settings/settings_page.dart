@@ -213,7 +213,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.0.2'),
+                  _aboutRow(aboutContext, '版本', '2.0.3'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
@@ -298,8 +298,8 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget group(List<Widget> rows) {
       return VaultGlassSurface(
         kind: 'card',
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(children: [
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
               Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
@@ -308,22 +308,15 @@ class _SettingsPageState extends State<SettingsPage> {
         ]),
       );
     }
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 28),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 36),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: Text('设置', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700))),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text('相匣 2.0.2', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ),
-            ]),
+            child: Text('设置', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700)),
           ),
           _header('安全与解锁'),
           group([

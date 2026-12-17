@@ -49,10 +49,15 @@ Future<T?> showVaultDialog<T>({
 Future<T?> showVaultMenu<T>({
   required BuildContext context,
   required WidgetBuilder builder,
-}) {
-  return showCupertinoModalPopup<T>(
+}) async {
+  final result = await showCupertinoModalPopup<T>(
     context: context,
     builder: builder,
     barrierColor: const Color(0x99000000),
   );
+  // Navigator.pop completes its future as soon as the pop starts. Waiting for
+  // the Cupertino popup's reverse spring to finish prevents the next dialog or
+  // UIKit picker from being pushed into the middle of a closing route.
+  await Future<void>.delayed(const Duration(milliseconds: 380));
+  return result;
 }

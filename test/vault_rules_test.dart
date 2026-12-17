@@ -73,7 +73,7 @@ void main() {
     expect(expired.trash.items, isEmpty);
   });
 
-  test('控制器拒绝未解锁回收站时的单条删除，解锁后可恢复', () {
+  test('未解锁回收站时可移入待合并回收站，解锁后可恢复', () {
     final single = VaultItemRecord(
       id: 'item-2', category: MediaCategory.photo, folderId: 'default-photo',
       displayName: '海边.jpg', uti: 'public.jpeg', sizeBytes: 5,
@@ -86,14 +86,77 @@ void main() {
       library: library,
       trash: VaultDefaults.emptyTrash(vaultId: 'vault-test'),
     );
-    expect(controller.deleteItem(itemId: 'item-2', nowMs: 5000), isFalse);
-    expect(controller.library.items, hasLength(1));
-    controller.enableTrash();
     expect(controller.deleteItem(itemId: 'item-2', nowMs: 5000), isTrue);
     expect(controller.library.items, isEmpty);
+    expect(controller.library.pendingTrash.single.item.id, 'item-2');
+    expect(controller.trash.items, isEmpty);
+    controller.enableTrash();
+    controller.mergePendingTrash();
     expect(controller.trash.items.single.deletedAtUtcMs, 5000);
+    expect(controller.library.pendingTrash, isEmpty);
     expect(controller.restoreTrashItem('item-2'), isTrue);
     expect(controller.library.items.single.id, 'item-2');
+    controller.dispose();
+  });
+
+  test('未解锁回收站时批量移入超过五张，合并后可恢复', () {
+    final items = [
+      for (var i = 0; i < 8; i++)
+        VaultItemRecord(
+          id: 'batch-$i', category: MediaCategory.photo, folderId: 'default-photo',
+          displayName: '照片$i.jpg', uti: 'public.jpeg', sizeBytes: 5,
+          plaintextSha256Hex: List.filled(64, 'd').join(), blobId: 'batch-blob-$i',
+          thumbnailBlobId: null, keyEpoch: 1, importedAtUtcMs: 3000,
+        ),
+    ];
+    final library = VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000)
+        .copyWith(items: items, revision: 2);
+    final controller = LibraryController(
+      library: library,
+      trash: VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+    );
+    final ids = [for (final item in items) item.id];
+    expect(controller.deleteItems(itemIds: ids, nowMs: 5000), isTrue);
+    expect(controller.library.items, isEmpty);
+    expect(controller.library.pendingTrash, hasLength(8));
+    expect(controller.trash.items, isEmpty);
+    final encoded = jsonEncode(controller.library.toJson());
+    final decoded = LibraryIndex.fromJson(jsonDecode(encoded) as Map<String, Object?>);
+    expect(decoded.pendingTrash, hasLength(8));
+    controller.enableTrash();
+    controller.mergePendingTrash();
+    expect(controller.trash.items, hasLength(8));
+    expect(controller.library.pendingTrash, isEmpty);
+    controller.dispose();
+  });
+
+  test('回收站批量恢复和批量永久删除可一次处理八项', () {
+    final items = [
+      for (var i = 0; i < 8; i++)
+        VaultItemRecord(
+          id: 'trash-loop-$i', category: MediaCategory.photo, folderId: 'default-photo',
+          displayName: '照片$i.jpg', uti: 'public.jpeg', sizeBytes: 5,
+          plaintextSha256Hex: List.filled(64, 'e').join(), blobId: 'trash-loop-blob-$i',
+          thumbnailBlobId: null, keyEpoch: 1, importedAtUtcMs: 3000,
+        ),
+    ];
+    final controller = LibraryController(
+      library: VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000),
+      trash: TrashIndex(
+        vaultId: 'vault-test',
+        revision: 1,
+        items: [for (final item in items) TrashItemRecord(item: item, deletedAtUtcMs: 4000)],
+      ),
+    );
+    controller.enableTrash();
+    final ids = [for (final item in items) item.id];
+    expect(controller.restoreTrashItems(ids), isTrue);
+    expect(controller.library.items, hasLength(8));
+    expect(controller.trash.items, isEmpty);
+    expect(controller.deleteItems(itemIds: ids, nowMs: 6000), isTrue);
+    expect(controller.trash.items, hasLength(8));
+    expect(controller.purgeTrashItems(ids), hasLength(8));
+    expect(controller.trash.items, isEmpty);
     controller.dispose();
   });
 
