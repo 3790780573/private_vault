@@ -51,6 +51,20 @@ class _TrashPageState extends State<TrashPage> {
       await _deleteBlobs(removed, '已自动清理 ${removed.length} 项到期内容');
       if (!mounted) return;
     }
+    final hasMissingThumbnails = widget.controller.trash.items.any((entry) => entry.item.thumbnailBlobId == null);
+    if (hasMissingThumbnails) {
+      try {
+        await _data.saveTrash(widget.controller.trash);
+      } catch (_) {}
+      try {
+        final updated = await _blobs.backfillThumbnails();
+        if (updated > 0 && mounted) {
+          final refreshed = await _data.loadTrash();
+          if (refreshed != null && mounted) widget.controller.replaceTrash(refreshed);
+        }
+      } catch (_) {}
+      if (!mounted) return;
+    }
     setState(() { _unlocked = true; _selected.clear(); });
   }
   void _toast(String message) {
@@ -168,6 +182,17 @@ class _TrashPageState extends State<TrashPage> {
     setState(_selected.clear);
     if (removed.isNotEmpty) await _deleteBlobs(removed, '已清空 ${removed.length} 项');
   }
+  String _visibleName(VaultItemRecord item) {
+    final name = item.displayName.trim();
+    if (!RegExp(r'^item-\d+(\.[A-Za-z0-9]+)?$', caseSensitive: false).hasMatch(name)) return name;
+    final category = switch (item.category) {
+      MediaCategory.photo => '照片',
+      MediaCategory.video => '视频',
+      MediaCategory.file => '文件',
+    };
+    final date = DateTime.fromMillisecondsSinceEpoch(item.importedAtUtcMs).toLocal();
+    return '$category · ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
   @override
   Widget build(BuildContext context) {
     if (!_unlocked) return TrashPinGate(bridge: widget.bridge, onUnlocked: _unlockedNow);
@@ -175,56 +200,93 @@ class _TrashPageState extends State<TrashPage> {
       animation: widget.controller,
       builder: (context, _) {
         final entries = widget.controller.trash.items;
+        final theme = Theme.of(context);
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-          appBar: AppBar(
-            title: Text(_selecting ? '已选择 ${_selected.length} 项' : '回收站'),
-            leading: _selecting ? IconButton(tooltip: '取消选择', onPressed: () => setState(_selected.clear), icon: const Icon(Icons.close_rounded)) : null,
-            actions: _selecting ? [
-              IconButton(tooltip: '全选', onPressed: entries.isEmpty ? null : () => setState(() => _selected.addAll(entries.map((entry) => entry.item.id))), icon: const Icon(Icons.select_all_rounded)),
-              IconButton(tooltip: '恢复所选', onPressed: _restoreSelected, icon: const Icon(Icons.restore_rounded)),
-              IconButton(tooltip: '永久删除所选', onPressed: _purgeSelected, icon: const Icon(Icons.delete_forever_outlined)),
-            ] : [
-              if (entries.isNotEmpty) IconButton(tooltip: '清空回收站', onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
-            ],
-          ),
-          body: entries.isEmpty ? const Center(child: Text('回收站是空的')) : ListView.separated(
-            itemCount: entries.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              final item = entry.item;
-              final selected = _selected.contains(item.id);
-              final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
-              return ListTile(
-                onLongPress: () => _openMenu(item),
-                onTap: _selecting ? () => _toggleSelection(item.id) : null,
-                leading: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Stack(fit: StackFit.expand, children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(8), child: VaultThumbnailImage(item: item)),
+          body: SafeArea(
+            bottom: false,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: VaultGlassSurface(
+                  kind: 'card',
+                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                  child: Row(children: [
                     if (_selecting)
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          margin: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.black38, border: Border.all(color: Colors.white, width: 1.5)),
-                          child: selected ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
+                      IconButton(tooltip: '取消选择', onPressed: () => setState(_selected.clear), icon: const Icon(Icons.close_rounded)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(_selecting ? '已选择 ${_selected.length} 项' : '回收站', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 2),
+                        Text(
+                          _selecting ? '选择要恢复或永久删除的项目' : '独立密码保护 · 可恢复或永久删除',
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
+                      ]),
+                    ),
+                    if (_selecting) ...[
+                      IconButton(
+                        tooltip: '全选',
+                        onPressed: entries.isEmpty ? null : () => setState(() => _selected.addAll(entries.map((entry) => entry.item.id))),
+                        icon: const Icon(Icons.select_all_rounded),
                       ),
+                      IconButton(tooltip: '恢复所选', onPressed: _restoreSelected, icon: const Icon(Icons.restore_rounded)),
+                      IconButton(tooltip: '永久删除所选', onPressed: _purgeSelected, icon: const Icon(Icons.delete_forever_outlined)),
+                    ] else if (entries.isNotEmpty)
+                      IconButton(tooltip: '清空回收站', onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
                   ]),
                 ),
-                title: Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('删除于 $deleted'),
-                trailing: _selecting ? null : Row(mainAxisSize: MainAxisSize.min, children: [
-                  VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
-                  IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
-                ]),
-              );
-            },
+              ),
+              Expanded(
+                child: entries.isEmpty
+                    ? Center(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.delete_outline_rounded, size: 48, color: scheme.onSurfaceVariant),
+                          const SizedBox(height: 10),
+                          Text('回收站是空的', style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        ]),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+                        itemCount: entries.length,
+                        separatorBuilder: (_, __) => Divider(height: 1, indent: 96, endIndent: 12, color: scheme.onSurface.withAlpha(22)),
+                        itemBuilder: (context, index) {
+                          final entry = entries[index];
+                          final item = entry.item;
+                          final selected = _selected.contains(item.id);
+                          final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
+                          return ListTile(
+                            onLongPress: () => _openMenu(item),
+                            onTap: _selecting ? () => _toggleSelection(item.id) : null,
+                            leading: SizedBox(
+                              width: 68,
+                              height: 68,
+                              child: Stack(fit: StackFit.expand, children: [
+                                ClipRRect(borderRadius: BorderRadius.circular(12), child: VaultThumbnailImage(item: item)),
+                                if (_selecting)
+                                  Align(
+                                    alignment: Alignment.topRight,
+                                    child: Container(
+                                      width: 22,
+                                      height: 22,
+                                      margin: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.black38, border: Border.all(color: Colors.white, width: 1.5)),
+                                      child: selected ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
+                                    ),
+                                  ),
+                              ]),
+                            ),
+                            title: Text(_visibleName(item), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('删除于 $deleted'),
+                            trailing: _selecting ? null : Row(mainAxisSize: MainAxisSize.min, children: [
+                              VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
+                              IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
+                            ]),
+                          );
+                        },
+                      ),
+              ),
+            ]),
           ),
         );
       },
