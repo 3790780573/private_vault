@@ -17,10 +17,21 @@ import 'vault_thumbnail_image.dart';
 enum _LibraryMenuAction { delete, select }
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.controller, required this.onImport, this.onManageFolders, this.dataBridge, this.bridge});
+  const LibraryPage({
+    super.key,
+    required this.controller,
+    required this.onImport,
+    this.onManageFolders,
+    this.onViewerOpened,
+    this.onViewerClosed,
+    this.dataBridge,
+    this.bridge,
+  });
   final LibraryController controller;
   final ValueChanged<VaultImportSource> onImport;
   final VoidCallback? onManageFolders;
+  final VoidCallback? onViewerOpened;
+  final VoidCallback? onViewerClosed;
   final VaultDataBridge? dataBridge;
   final VaultBridge? bridge;
   @override
@@ -82,11 +93,27 @@ class _LibraryPageState extends State<LibraryPage> {
   String _categoryLabel(MediaCategory category) {
     return switch (category) { MediaCategory.photo => '照片', MediaCategory.video => '视频', MediaCategory.file => '文件' };
   }
+  VaultImportSource get _importSource => switch (controller.category) {
+    MediaCategory.photo => VaultImportSource.photos,
+    MediaCategory.video => VaultImportSource.videos,
+    MediaCategory.file => VaultImportSource.files,
+  };
+  IconData get _importIcon => switch (controller.category) {
+    MediaCategory.photo => Icons.photo_outlined,
+    MediaCategory.video => Icons.videocam_outlined,
+    MediaCategory.file => Icons.insert_drive_file_outlined,
+  };
+  String get _importLabel => switch (controller.category) {
+    MediaCategory.photo => '导入照片',
+    MediaCategory.video => '导入视频',
+    MediaCategory.file => '导入文件',
+  };
   void _openFolders(BuildContext context) {
     if (onManageFolders != null) { onManageFolders!(); return; }
     Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => FolderManagerPage(controller: controller)));
   }
   Future<void> _open(BuildContext context, VaultItemRecord item) async {
+    widget.onViewerOpened?.call();
     try {
       await (dataBridge ?? VaultDataBridge()).openViewer(item);
     } on VaultBridgeException catch (error) {
@@ -100,6 +127,8 @@ class _LibraryPageState extends State<LibraryPage> {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('无法打开该文件')));
+    } finally {
+      widget.onViewerClosed?.call();
     }
   }
   Future<void> _deleteItem(BuildContext context, VaultItemRecord item) async {
@@ -312,28 +341,10 @@ class _LibraryPageState extends State<LibraryPage> {
         ])),
         floatingActionButton: _selecting
             ? null
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  VaultGlassButton(
-                    onPressed: () => onImport(VaultImportSource.photos),
-                    icon: Icons.photo_outlined,
-                    label: '导入照片',
-                  ),
-                  const SizedBox(height: 8),
-                  VaultGlassButton(
-                    onPressed: () => onImport(VaultImportSource.videos),
-                    icon: Icons.videocam_outlined,
-                    label: '导入视频',
-                  ),
-                  const SizedBox(height: 8),
-                  VaultGlassButton(
-                    onPressed: () => onImport(VaultImportSource.files),
-                    icon: Icons.insert_drive_file_outlined,
-                    label: '导入文件',
-                  ),
-                ],
+            : VaultGlassButton(
+                onPressed: () => onImport(_importSource),
+                icon: _importIcon,
+                label: _importLabel,
               ),
       );
     });

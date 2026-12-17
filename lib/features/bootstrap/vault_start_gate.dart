@@ -44,6 +44,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   bool? _hasVault;
   Object? _error;
   bool _unlocked = false;
+  bool _viewerOpen = false;
   bool _onboardingCompleted = false;
   LibraryController? _controller;
   final VaultDataBridge _data = VaultDataBridge();
@@ -71,13 +72,13 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _lockNow();
     }
   }
   void _armIdleTimer() {
     _idleTimer?.cancel();
-    if (!_unlocked) return;
+    if (!_unlocked || _viewerOpen) return;
     _idleTimer = Timer(_autoLockAfter, _lockNow);
   }
   void _onPointerEvent(PointerEvent event) {
@@ -92,12 +93,22 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   void _lockNow() {
     _idleTimer?.cancel();
     _idleTimer = null;
+    _viewerOpen = false;
     if (!_unlocked && _controller == null) return;
     if (mounted) {
       Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
       setState(() { _unlocked = false; _controller = null; });
     }
     widget.bridge.lockSession().catchError((Object _) {});
+  }
+  void _viewerOpened() {
+    _viewerOpen = true;
+    _idleTimer?.cancel();
+    _idleTimer = null;
+  }
+  void _viewerClosed() {
+    _viewerOpen = false;
+    _armIdleTimer();
   }
   Future<void> _load() async {
     try {
@@ -206,7 +217,13 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       final controller = _controller!;
       return HomeShell(
         backup: _backup,
-        library: LibraryPage(controller: controller, onImport: _chooseImport, bridge: widget.bridge),
+        library: LibraryPage(
+          controller: controller,
+          onImport: _chooseImport,
+          onViewerOpened: _viewerOpened,
+          onViewerClosed: _viewerClosed,
+          bridge: widget.bridge,
+        ),
         trash: TrashPage(bridge: widget.bridge, controller: controller),
         settings: SettingsPage(bridge: widget.bridge, controller: controller),
       );

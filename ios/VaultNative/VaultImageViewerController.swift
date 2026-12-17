@@ -3,6 +3,7 @@ import UIKit
 final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let fileURL: URL
     private let metadata: VaultViewerMetadata
+    private let onClose: (() -> Void)?
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let errorLabel = UILabel()
@@ -14,9 +15,10 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata) {
+    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: (() -> Void)? = nil) {
         self.fileURL = fileURL
         self.metadata = metadata
+        self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -125,5 +127,6 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         } else if presentingViewController != nil {
             dismiss(animated: false)
         }
+        onClose?()
     }
 }

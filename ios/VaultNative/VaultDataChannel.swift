@@ -39,8 +39,7 @@ final class VaultDataChannel {
                 try store.saveTrash(json: try jsonData(call.arguments), material: material)
                 result(nil)
             case "viewer.open":
-                try openViewer(call.arguments, material: material)
-                result(nil)
+                try openViewer(call.arguments, material: material, result: result)
             default:
                 result(FlutterMethodNotImplemented)
             }
@@ -62,7 +61,7 @@ final class VaultDataChannel {
         guard data.count <= Self.maximumIndexBytes, let text = String(data: data, encoding: .utf8) else { throw VaultIndexStoreError.malformed }
         return text
     }
-    private func openViewer(_ arguments: Any?, material: VaultKeyMaterial) throws {
+    private func openViewer(_ arguments: Any?, material: VaultKeyMaterial, result: @escaping FlutterResult) throws {
         let args = (arguments as? [String: Any]) ?? [:]
         guard let itemId = args["itemId"] as? String,
               let fileId = VaultImportCoordinator.fileId(forItemId: itemId),
@@ -101,9 +100,9 @@ final class VaultDataChannel {
         )
         let viewer: UIViewController
         if category == "video" {
-            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata)
+            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { result(nil) })
         } else if category == "photo" {
-            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata)
+            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { result(nil) })
         } else if category == "file" {
             let type = UTType(uti)
             let kind: VaultReadOnlyDocumentKind
@@ -118,10 +117,10 @@ final class VaultDataChannel {
             try? FileManager.default.removeItem(at: temporary)
             throw VaultViewerFailure.noPresenter
         }
-        if category == "video" || category == "photo" {
-            viewer.modalPresentationStyle = .fullScreen
-        }
+        let waitsForClose = category == "video" || category == "photo"
+        if waitsForClose { viewer.modalPresentationStyle = .fullScreen }
         presenter.present(viewer, animated: true)
+        if !waitsForClose { result(nil) }
     }
     private static func hexData(_ hex: String) -> Data? {
         guard hex.count % 2 == 0 else { return nil }

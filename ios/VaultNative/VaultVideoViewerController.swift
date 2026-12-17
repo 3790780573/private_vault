@@ -5,6 +5,7 @@ import UIKit
 final class VaultVideoViewerController: UIViewController {
     private let fileURL: URL
     private let metadata: VaultViewerMetadata
+    private let onClose: (() -> Void)?
     private let player = AVPlayer()
     private let playerLayer = AVPlayerLayer()
     private let tapView = UIView()
@@ -33,9 +34,10 @@ final class VaultVideoViewerController: UIViewController {
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata) {
+    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: (() -> Void)? = nil) {
         self.fileURL = fileURL
         self.metadata = metadata
+        self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -371,6 +373,7 @@ final class VaultVideoViewerController: UIViewController {
         } else if presentingViewController != nil {
             dismiss(animated: false)
         }
+        onClose?()
     }
 
     private static func timeText(_ seconds: Double) -> String {
