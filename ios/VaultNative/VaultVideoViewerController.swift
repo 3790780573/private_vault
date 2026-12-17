@@ -16,6 +16,11 @@ final class VaultVideoViewerController: UIViewController {
     private let currentLabel = UILabel()
     private let durationLabel = UILabel()
     private let scrubber = VaultVideoScrubber()
+    private let previewContainer = UIView()
+    private let previewImageView = UIImageView()
+    private let previewTimeLabel = UILabel()
+    private var imageGenerator: AVAssetImageGenerator?
+    private var previewToken = 0
     private var observers: [NSObjectProtocol] = []
     private var statusObservation: NSKeyValueObservation?
     private var timeControlObservation: NSKeyValueObservation?
@@ -93,6 +98,23 @@ final class VaultVideoViewerController: UIViewController {
         controls.contentView.addSubview(scrubber)
         controls.contentView.addSubview(durationLabel)
 
+        previewContainer.backgroundColor = UIColor.black.withAlphaComponent(0.86)
+        previewContainer.layer.cornerRadius = 12
+        previewContainer.layer.cornerCurve = .continuous
+        previewContainer.layer.borderWidth = 0.6
+        previewContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        previewContainer.clipsToBounds = true
+        previewContainer.alpha = 0
+        previewContainer.isUserInteractionEnabled = false
+        previewImageView.contentMode = .scaleAspectFit
+        previewImageView.backgroundColor = .black
+        previewTimeLabel.textColor = .white
+        previewTimeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        previewTimeLabel.textAlignment = .center
+        previewContainer.addSubview(previewImageView)
+        previewContainer.addSubview(previewTimeLabel)
+        view.addSubview(previewContainer)
+
         scrubber.onBegan = { [weak self] in
             self?.isScrubbing = true
             self?.hideTimer?.invalidate()
@@ -101,17 +123,25 @@ final class VaultVideoViewerController: UIViewController {
         scrubber.onChanged = { [weak self] value in
             guard let self = self else { return }
             self.currentLabel.text = Self.timeText(value * self.totalSeconds)
+            self.updateScrubPreview(value: value)
         }
         scrubber.onEnded = { [weak self] value in
             guard let self = self else { return }
             self.isScrubbing = false
             let seconds = value * self.totalSeconds
             self.player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+            self.hideScrubPreview()
             self.scheduleHideTimer()
         }
 
         let item = AVPlayerItem(url: fileURL)
         player.replaceCurrentItem(with: item)
+        let generator = AVAssetImageGenerator(asset: item.asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 360, height: 360)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        imageGenerator = generator
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             DispatchQueue.main.async { self?.handleStatus(item.status) }
         }
@@ -186,6 +216,9 @@ final class VaultVideoViewerController: UIViewController {
         )
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
         errorLabel.frame = CGRect(x: 28, y: height / 2 - 62, width: width - 56, height: 124)
+        if previewContainer.alpha > 0 {
+            positionScrubPreview(for: Double(scrubber.value))
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -276,6 +309,50 @@ final class VaultVideoViewerController: UIViewController {
         scrubber.bufferedValue = max(0, min(1, furthest / totalSeconds))
     }
 
+    private func updateScrubPreview(value: Double) {
+        previewContainer.alpha = 1
+        let current = max(0, min(1, value)) * totalSeconds
+        previewTimeLabel.text = "\(Self.timeText(current)) / \(Self.timeText(totalSeconds))"
+        positionScrubPreview(for: value)
+        requestScrubPreview(at: current)
+    }
+
+    private func positionScrubPreview(for value: Double) {
+        let previewWidth: CGFloat = 160
+        let imageHeight: CGFloat = 90
+        let labelHeight: CGFloat = 24
+        let previewHeight = imageHeight + labelHeight
+        previewImageView.frame = CGRect(x: 0, y: 0, width: previewWidth, height: imageHeight)
+        previewTimeLabel.frame = CGRect(x: 0, y: imageHeight, width: previewWidth, height: labelHeight)
+        let centerX = controls.frame.minX + scrubber.frame.minX + scrubber.frame.width * CGFloat(max(0, min(1, value)))
+        let x = min(max(12, centerX - previewWidth / 2), view.bounds.width - 12 - previewWidth)
+        let y = max(view.safeAreaInsets.top + 66, controls.frame.minY - previewHeight - 12)
+        previewContainer.frame = CGRect(x: x, y: y, width: previewWidth, height: previewHeight)
+    }
+
+    private func requestScrubPreview(at seconds: Double) {
+        guard let generator = imageGenerator, totalSeconds > 0 else { return }
+        previewToken += 1
+        let token = previewToken
+        let time = CMTime(seconds: max(0, min(totalSeconds, seconds)), preferredTimescale: 600)
+        generator.cancelAllCGImageGeneration()
+        generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)]) { [weak self] _, image, _, _, _ in
+            guard let image = image else { return }
+            DispatchQueue.main.async {
+                guard let self = self, self.previewToken == token else { return }
+                self.previewImageView.image = UIImage(cgImage: image)
+            }
+        }
+    }
+
+    private func hideScrubPreview() {
+        previewToken += 1
+        imageGenerator?.cancelAllCGImageGeneration()
+        UIView.animate(withDuration: 0.15) {
+            self.previewContainer.alpha = 0
+        }
+    }
+
     private func updatePlayButton() {
         let symbol: String
         if playbackEnded {
@@ -364,6 +441,10 @@ final class VaultVideoViewerController: UIViewController {
         }
         statusObservation?.invalidate()
         timeControlObservation?.invalidate()
+        previewToken += 1
+        imageGenerator?.cancelAllCGImageGeneration()
+        imageGenerator = nil
+        previewImageView.image = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         playerLayer.player = nil
