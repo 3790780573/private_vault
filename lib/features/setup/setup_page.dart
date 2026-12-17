@@ -138,6 +138,14 @@ class _SetupPageState extends State<SetupPage> {
       setState(() => _localError = '回收站密码必须是六位数字');
       return;
     }
+    if (_unlockPin == _trashPin) {
+      setState(() => _localError = '解锁密码和回收站密码不能相同');
+      return;
+    }
+    if (_master.text == _unlockPin || _master.text == _trashPin) {
+      setState(() => _localError = '主密码不能与解锁密码或回收站密码相同');
+      return;
+    }
     FocusScope.of(context).unfocus();
     await _controller.begin(
       masterPassword: _master.text,
@@ -357,7 +365,7 @@ class _SetupPageState extends State<SetupPage> {
         if (_step == _SetupStep.master) {
           return _pageFrame(
             title: '设置主密码',
-            subtitle: '主密码用于保护保险库，至少八个字符，且不要复用苹果账户密码。',
+            subtitle: '主密码用于保护保险库，至少八个字符，且不要复用其他账户密码。',
             child: _masterStep(busy),
           );
         }

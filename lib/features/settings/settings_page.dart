@@ -128,19 +128,19 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   String _layoutLabel(LibraryLayout layout) => switch (layout) {
-    LibraryLayout.grid => '苹果相册风格',
-    LibraryLayout.list => '一排一排列表风格',
+    LibraryLayout.grid => '网格',
+    LibraryLayout.list => '列表',
   };
 
   Future<void> _pickLayout() async {
     final selected = await Navigator.of(context).push<LibraryLayout>(
       VaultSpringPageRoute(
         builder: (_) => VaultChoicePage<LibraryLayout>(
-          title: '相册排版',
+          title: '排版',
           current: _settings.libraryLayout,
           options: const [
-            VaultChoiceOption(value: LibraryLayout.grid, label: '苹果相册风格', subtitle: '紧凑网格，缩略图铺满'),
-            VaultChoiceOption(value: LibraryLayout.list, label: '一排一排列表风格', subtitle: '每行大缩略图加信息'),
+            VaultChoiceOption(value: LibraryLayout.grid, label: '网格'),
+            VaultChoiceOption(value: LibraryLayout.list, label: '列表'),
           ],
         ),
       ),
@@ -371,7 +371,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             _tile('appearance', '外观', subtitle: _appearanceLabel(_settings.appearance), icon: Icons.brightness_6_outlined, onTap: _pickAppearance),
-            _tile('layout', '相册排版', subtitle: _layoutLabel(_settings.libraryLayout), icon: Icons.grid_view_rounded, onTap: _pickLayout),
+            _tile('layout', '排版', subtitle: _layoutLabel(_settings.libraryLayout), icon: Icons.grid_view_rounded, onTap: _pickLayout),
           ]),
           _header('关于与维护'),
           group([

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
 import '../../core/vault_rekey_bridge.dart';
@@ -71,6 +71,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
       if (error.code == 'locked') return '尝试次数过多，请稍后再试';
       if (error.code == 'recovery_key_mismatch') return '新恢复密钥输入不一致';
       if (error.code == 'rekey_stale_plan') return '计划已失效，请重新开始';
+      if (error.code == 'password_reused') return error.message.isNotEmpty ? error.message : '新密码不能与当前密码相同或重复';
       if (error.code == 'not_unlocked') return '保险库已锁定，请重新解锁';
       if (error.code == 'rekey_plan_missing' || error.code == 'rekey_plan_not_confirmed') {
         return '计划已失效，请重新开始';
@@ -204,6 +205,16 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
       error = '新解锁密码必须是六位数字';
     } else if (!_isPin(oldTrash) || !_isPin(newTrash)) {
       error = '旧回收站密码和新回收站密码都必须是六位数字';
+    } else if (_proof == 'master' && newMaster == currentSecret) {
+      error = '新主密码不能与当前主密码相同';
+    } else if (newMaster == newUnlock || newMaster == newTrash) {
+      error = '主密码不能与解锁密码或回收站密码相同';
+    } else if (newUnlock == newTrash) {
+      error = '解锁密码和回收站密码不能相同';
+    } else if (newUnlock == oldTrash) {
+      error = '新解锁密码不能与当前回收站密码相同';
+    } else if (newTrash == _current.text.trim() && _proof == 'master') {
+      error = '回收站密码不能与当前主密码相同';
     }
     if (error != null) {
       setState(() => _localError = error);
@@ -392,27 +403,10 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   }
 
   Widget _proofContent() {
-    final theme = Theme.of(context);
     final recovery = _proof == 'recovery';
     return Column(children: [
       if (widget.controller != null) ...[
-        VaultGlassSurface(
-          kind: 'capsule',
-          padding: const EdgeInsets.all(3),
-          child: CupertinoSlidingSegmentedControl<String>(
-            backgroundColor: Colors.transparent,
-            thumbColor: theme.colorScheme.onSurface.withAlpha(24),
-            groupValue: _proof,
-            onValueChanged: (value) {
-              if (_busy || value == null) return;
-              _switchProof(value);
-            },
-            children: const {
-              'master': Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('当前主密码')),
-              'recovery': Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('当前恢复密钥')),
-            },
-          ),
-        ),
+        _proofSelector(),
         const SizedBox(height: 14),
       ],
       if (recovery)
@@ -434,13 +428,69 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     ]);
   }
 
+  Widget _proofSelector() {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: double.infinity,
+      child: VaultGlassSurface(
+        kind: 'capsule',
+        padding: const EdgeInsets.all(3),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = constraints.maxWidth / 2;
+            return SizedBox(
+              height: 44,
+              child: Stack(children: [
+                _ProofSlider(index: _proof == 'master' ? 0 : 1, itemWidth: itemWidth, scheme: scheme),
+                Row(children: [
+                  _proofOption('master', '当前主密码', scheme),
+                  _proofOption('recovery', '当前恢复密钥', scheme),
+                ]),
+              ]),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _proofOption(String value, String label, ColorScheme scheme) {
+    final selected = _proof == value;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _busy ? null : () => _switchProof(value),
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+                child: Text(label),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _form() {
     final (title, subtitle) = switch (_step) {
       _RekeyStep.proof => (
           _proof == 'master' ? '验证当前身份' : '用恢复密钥找回',
           _proof == 'master' ? '输入当前主密码，确认是你本人在操作。' : '输入当前恢复密钥，验证后可以重设全部凭据。',
         ),
-      _RekeyStep.newMaster => ('设置新主密码', '至少八个字符，不要复用苹果账户密码。'),
+      _RekeyStep.newMaster => ('设置新主密码', '至少八个字符，不要复用其他账户密码。'),
       _RekeyStep.newUnlock => ('设置新解锁密码', '统一使用六位数字密码。'),
       _RekeyStep.oldTrash => ('验证当前回收站密码', '回收站使用独立密码，请输入当前六位密码。'),
       _RekeyStep.newTrash => ('设置新回收站密码', '再设置一组独立于解锁密码的六位数字密码。'),
@@ -536,6 +586,77 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
             ? [const Text('这会重新生成保险库密钥，并重新加密全部主库和回收站内容。旧备份不能再使用新凭据打开，完成后请立即导出新备份。', textAlign: TextAlign.center), const SizedBox(height: 22), _form()]
             : [_recoveryContent(plan)],
       ),
+    );
+  }
+}
+
+class _ProofSlider extends StatefulWidget {
+  const _ProofSlider({required this.index, required this.itemWidth, required this.scheme});
+
+  final int index;
+  final double itemWidth;
+  final ColorScheme scheme;
+
+  @override
+  State<_ProofSlider> createState() => _ProofSliderState();
+}
+
+class _ProofSliderState extends State<_ProofSlider> with SingleTickerProviderStateMixin {
+  late final AnimationController _position = AnimationController.unbounded(
+    vsync: this,
+    value: widget.index.toDouble(),
+  );
+
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 340),
+    bounce: 0.16,
+  );
+
+  @override
+  void didUpdateWidget(covariant _ProofSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _position.animateWith(SpringSimulation(
+      _spring,
+      _position.value,
+      widget.index.toDouble(),
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _position,
+      builder: (context, _) {
+        final index = _position.value.clamp(0.0, 1.0);
+        return Positioned(
+          left: index * widget.itemWidth + 2,
+          top: 2,
+          bottom: 2,
+          width: widget.itemWidth - 4,
+          child: IgnorePointer(
+            child: VaultGlassSurface(
+              kind: 'capsule',
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.scheme.primary.withAlpha(18),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
