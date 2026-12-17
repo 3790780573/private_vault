@@ -40,6 +40,7 @@ final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
         root.frame = frame
         root.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         root.backgroundColor = .clear
+        root.clipsToBounds = true
         root.isUserInteractionEnabled = false
         if #available(iOS 26.0, *) {
             let controller = UIHostingController<AnyView>(

@@ -180,7 +180,7 @@ final class VaultImportChannel {
     }
 
     private func presentPicker(_ controller: UIViewController, from fallback: UIViewController) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             guard let self = self else { return }
             guard self.pending != nil,
                   VaultSessionStore.shared.currentMaterial() != nil,
