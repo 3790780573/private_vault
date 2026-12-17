@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import '../backup/vault_backup_controller.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
@@ -85,29 +87,105 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _tabItem(int index, IconData icon, IconData selectedIcon, String label) {
+    return _SpringTabItem(
+      icon: icon,
+      selectedIcon: selectedIcon,
+      label: label,
+      selected: _index == index,
+      onTap: () {
+        if (_index == index) return;
+        HapticFeedback.selectionClick();
+        setState(() => _index = index);
+      },
+    );
+  }
+}
+
+class _SpringTabItem extends StatefulWidget {
+  const _SpringTabItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SpringTabItem> createState() => _SpringTabItemState();
+}
+
+class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProviderStateMixin {
+  late final AnimationController _selection = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected ? 1 : 0,
+  );
+
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 320),
+    bounce: 0.16,
+  );
+
+  @override
+  void didUpdateWidget(covariant _SpringTabItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected == widget.selected) return;
+    _selection.animateWith(SpringSimulation(
+      _spring,
+      _selection.value,
+      widget.selected ? 1.0 : 0.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _index == index;
     return Expanded(
       child: Semantics(
         button: true,
-        selected: selected,
-        label: label,
+        selected: widget.selected,
+        label: widget.label,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _index = index),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutBack,
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? scheme.primary.withAlpha(28) : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(selected ? selectedIcon : icon, size: 23, color: selected ? scheme.primary : scheme.onSurfaceVariant),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? scheme.primary : scheme.onSurfaceVariant)),
-            ]),
+          onTap: widget.onTap,
+          child: AnimatedBuilder(
+            animation: _selection,
+            builder: (context, _) {
+              final t = _selection.value.clamp(0.0, 1.0);
+              final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
+              return Container(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                decoration: BoxDecoration(
+                  color: Color.lerp(Colors.transparent, scheme.primary.withAlpha(28), t),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Transform.scale(
+                    scale: 1.0 + 0.04 * t,
+                    child: Icon(t > 0.5 ? widget.selectedIcon : widget.icon, size: 23, color: color),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    widget.label,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.lerp(FontWeight.w400, FontWeight.w600, t), color: color),
+                  ),
+                ]),
+              );
+            },
           ),
         ),
       ),
