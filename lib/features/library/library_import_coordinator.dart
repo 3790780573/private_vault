@@ -4,6 +4,7 @@ import '../../core/vault_bridge.dart';
 import '../../core/vault_import_bridge.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 import 'import_source_sheet.dart';
 import 'library_controller.dart';
 
@@ -23,14 +24,14 @@ class LibraryImportCoordinator {
       if (preferences.deleteOriginalsAfterImport) {
         deleteOriginals = true;
       } else {
-        final choice = await showDialog<bool>(
+        final choice = await showVaultDialog<bool>(
           context: context,
           builder: (dialogContext) => VaultGlassDialog(
             title: Text('导入后删除相册原件？', style: Theme.of(dialogContext).textTheme.titleLarge),
-            content: const Text('删除后会从系统相册移除刚选中的原件。加密副本仍会保存在暗匣中；未授予相册权限时，原件会保留。'),
+            content: const Text('删除后会从系统相册移除刚选中的原件。加密副本仍会保存在相匣中；未授予相册权限时，原件会保留。'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('保留原件')),
+              VaultGlassButton(onPressed: () => Navigator.pop(dialogContext), label: '取消'),
+              VaultGlassButton(onPressed: () => Navigator.pop(dialogContext, false), label: '保留原件'),
               VaultGlassButton(label: '导入后删除原件', onPressed: () => Navigator.pop(dialogContext, true)),
             ],
           ),

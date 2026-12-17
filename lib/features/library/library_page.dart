@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../core/vault_bridge.dart';
@@ -5,6 +6,7 @@ import '../../core/vault_data_bridge.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 import '../folders/folder_manager_page.dart';
 import 'library_controller.dart';
 import 'vault_thumbnail_image.dart';
@@ -34,7 +36,7 @@ class _LibraryPageState extends State<LibraryPage> {
   }
   void _openFolders(BuildContext context) {
     if (onManageFolders != null) { onManageFolders!(); return; }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FolderManagerPage(controller: controller)));
+    Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => FolderManagerPage(controller: controller)));
   }
   Future<void> _open(BuildContext context, VaultItemRecord item) async {
     try {
@@ -53,13 +55,13 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
   Future<void> _deleteItem(BuildContext context, VaultItemRecord item) async {
-    final ok = await showDialog<bool>(
+    final ok = await showVaultDialog<bool>(
       context: context,
       builder: (dialogContext) => VaultGlassDialog(
         title: Text('移到回收站？', style: Theme.of(dialogContext).textTheme.titleLarge),
         content: Text('“${item.displayName}”会移到回收站，之后可以在回收站恢复。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
           VaultGlassButton(label: '移到回收站', onPressed: () => Navigator.pop(dialogContext, true)),
         ],
       ),
@@ -82,10 +84,8 @@ class _LibraryPageState extends State<LibraryPage> {
       ..addAll(controller.visibleItems.map((item) => item.id));
   });
   Future<void> _showItemMenu(BuildContext context, VaultItemRecord item) async {
-    final action = await showModalBottomSheet<_LibraryMenuAction>(
+    final action = await showVaultMenu<_LibraryMenuAction>(
       context: context,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
       builder: (sheetContext) => SafeArea(
         top: false,
         child: Padding(
@@ -119,13 +119,13 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _deleteSelected() async {
     if (_selected.isEmpty) return;
     final count = _selected.length;
-    final ok = await showDialog<bool>(
+    final ok = await showVaultDialog<bool>(
       context: context,
       builder: (dialogContext) => VaultGlassDialog(
         title: Text('将所选 $count 项移到回收站？', style: Theme.of(dialogContext).textTheme.titleLarge),
         content: const Text('之后可以在回收站恢复。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
           VaultGlassButton(label: '移到回收站', onPressed: () => Navigator.pop(dialogContext, true)),
         ],
       ),
@@ -156,7 +156,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 Row(children: [
                   if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_selecting ? '已选择 ${_selected.length} 项' : '暗匣·私密相册', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(_selecting ? '已选择 ${_selected.length} 项' : '相匣', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,
@@ -179,16 +179,28 @@ class _LibraryPageState extends State<LibraryPage> {
                   VaultGlassSurface(
                     kind: 'capsule',
                     padding: const EdgeInsets.all(3),
-                    child: SegmentedButton<MediaCategory>(
-                      style: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.onSurface.withAlpha(22) : Colors.transparent),
-                        foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
-                        side: const WidgetStatePropertyAll(BorderSide.none),
-                        elevation: const WidgetStatePropertyAll(0),
-                      ),
-                      segments: [for (final category in MediaCategory.values) ButtonSegment(value: category, label: Text(_categoryLabel(category)))],
-                      selected: {controller.category},
-                      onSelectionChanged: (value) => controller.selectCategory(value.first),
+                    child: CupertinoSlidingSegmentedControl<MediaCategory>(
+                      backgroundColor: Colors.transparent,
+                      thumbColor: scheme.onSurface.withAlpha(24),
+                      groupValue: controller.category,
+                      padding: const EdgeInsets.all(2),
+                      onValueChanged: (value) {
+                        if (value != null) controller.selectCategory(value);
+                      },
+                      children: {
+                        for (final category in MediaCategory.values)
+                          category: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Text(
+                              _categoryLabel(category),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: controller.category == category ? FontWeight.w600 : FontWeight.w500,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                      },
                     ),
                   ),
                   const SizedBox(height: 8),

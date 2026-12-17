@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../backup/vault_backup_controller.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({
@@ -44,7 +45,7 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted || backup == null || latest == null || backup.busy || !_notified.add(latest.path)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await showDialog<void>(
+      await showVaultDialog<void>(
         context: context,
         builder: (dialogContext) => VaultGlassDialog(
           title: Text('请导出加密备份', style: Theme.of(dialogContext).textTheme.titleLarge),

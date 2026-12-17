@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_motion.dart';
 
 enum VaultImportSource { photos, files }
 
 Future<VaultImportSource?> showVaultImportSourceSheet(BuildContext context) {
-  return showModalBottomSheet<VaultImportSource>(
+  return showVaultMenu<VaultImportSource>(
     context: context,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
     builder: (sheetContext) {
       return VaultGlassSurface(
         kind: 'card',

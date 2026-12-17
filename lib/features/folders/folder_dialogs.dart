@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../domain/folder_rules.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
+import '../../ui/widgets/vault_motion.dart';
 
 Future<String?> showFolderNameDialog(
   BuildContext context, {
@@ -8,7 +9,7 @@ Future<String?> showFolderNameDialog(
   String initialName = '',
 }) async {
   final controller = TextEditingController(text: initialName);
-  final result = await showDialog<String>(
+  final result = await showVaultDialog<String>(
     context: context,
     builder: (dialogContext) {
       return VaultGlassDialog(
@@ -24,10 +25,7 @@ Future<String?> showFolderNameDialog(
           },
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
+          VaultGlassButton(onPressed: () => Navigator.pop(dialogContext), label: '取消'),
           VaultGlassButton(
             onPressed: () {
               final name = controller.text.trim();
@@ -48,7 +46,7 @@ Future<FolderDeleteMode?> showFolderDeleteDialog(
   required String folderName,
   required bool hasItems,
 }) {
-  return showDialog<FolderDeleteMode>(
+  return showVaultDialog<FolderDeleteMode>(
     context: context,
     builder: (dialogContext) {
       return VaultGlassDialog(
@@ -59,17 +57,22 @@ Future<FolderDeleteMode?> showFolderDeleteDialog(
               padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text('这个文件夹里还有内容，请选择处理方式：'),
             ),
-          SimpleDialogOption(
+          VaultGlassButton(
             onPressed: () => Navigator.pop(dialogContext, FolderDeleteMode.moveToDefault),
-            child: const Text('将内容移到默认文件夹'),
+            label: '将内容移到默认文件夹',
+            expanded: true,
           ),
-          SimpleDialogOption(
+          const SizedBox(height: 8),
+          VaultGlassButton(
             onPressed: () => Navigator.pop(dialogContext, FolderDeleteMode.moveToTrash),
-            child: const Text('将内容移到回收站'),
+            label: '将内容移到回收站',
+            expanded: true,
           ),
-          SimpleDialogOption(
+          const SizedBox(height: 8),
+          VaultGlassButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            label: '取消',
+            expanded: true,
           ),
         ]),
         actions: const [],
