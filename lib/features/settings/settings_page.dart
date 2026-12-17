@@ -9,6 +9,7 @@ import '../backup/backup_import_page.dart';
 import '../library/library_controller.dart';
 import 'vault_rekey_page.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
+import '../../ui/widgets/vault_motion.dart';
 import '../../ui/widgets/vault_secondary_page.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -43,7 +44,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickRetention() async {
     final selected = await Navigator.of(context).push<TrashRetention>(
-      MaterialPageRoute(
+      VaultSpringPageRoute(
         builder: (_) => VaultChoicePage<TrashRetention>(
           title: '回收站保留天数',
           current: _retention,
@@ -91,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
   };
 
   void _openRekey(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(
+    Navigator.of(context).push(VaultSpringPageRoute(
       builder: (_) => VaultRekeyPage(controller: widget.controller),
     ));
   }
@@ -114,7 +115,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickAppearance() async {
     final selected = await Navigator.of(context).push<AppearanceMode>(
-      MaterialPageRoute(
+      VaultSpringPageRoute(
         builder: (_) => VaultChoicePage<AppearanceMode>(
           title: '外观',
           current: _settings.appearance,
@@ -128,7 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _showImportStorage() async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      VaultSpringPageRoute(
         builder: (pageContext) => VaultSecondaryPage(
           title: '导入与存储',
           child: ListView(
@@ -164,7 +165,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickLayout() async {
     final selected = await Navigator.of(context).push<LibraryLayout>(
-      MaterialPageRoute(
+      VaultSpringPageRoute(
         builder: (_) => VaultChoicePage<LibraryLayout>(
           title: '相册排版',
           current: _settings.libraryLayout,
@@ -218,7 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _showAbout() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+      VaultSpringPageRoute(
         builder: (_) => const VaultSecondaryPage(
           title: '关于暗匣',
           child: Padding(
@@ -337,9 +338,9 @@ class _SettingsPageState extends State<SettingsPage> {
           group([
             _tile('signature', '签名剩余时间', subtitle: _signatureLabel, icon: Icons.verified_user_outlined),
             _tile('backup_export', '导出加密备份', icon: Icons.ios_share_rounded,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
+              onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
             _tile('backup_import', '从备份导入', icon: Icons.settings_backup_restore_rounded,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
+              onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
             _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
             _tile('about', '关于暗匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
           ]),
