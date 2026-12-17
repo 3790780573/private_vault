@@ -102,7 +102,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             builder: (context, constraints) {
               final tabWidth = constraints.maxWidth / 3;
               return SizedBox(
-                height: 52,
+                height: 56,
                 child: Stack(children: [
                   AnimatedBuilder(
                     animation: _tabPosition,
@@ -220,7 +220,7 @@ class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProvide
               final t = _selection.value.clamp(0.0, 1.0);
               final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
               return Container(
-                padding: const EdgeInsets.symmetric(vertical: 7),
+                padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Transform.scale(
                     scale: 1.0 + 0.04 * t,
