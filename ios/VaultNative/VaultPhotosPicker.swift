@@ -14,15 +14,17 @@ final class VaultPhotosPicker: NSObject, PHPickerViewControllerDelegate {
     var onPicked: (([VaultPickedPhotoFile]) -> Void)?
     var onFailed: ((Error) -> Void)?
     private let stagingDirectory: URL
+    private let filter: PHPickerFilter
 
-    init(stagingDirectory: URL) {
+    init(stagingDirectory: URL, filter: PHPickerFilter) {
         self.stagingDirectory = stagingDirectory
+        self.filter = filter
         super.init()
     }
 
     func makeController() -> PHPickerViewController {
         var configuration = PHPickerConfiguration(photoLibrary: .shared())
-        configuration.filter = .any(of: [.images, .videos])
+        configuration.filter = filter
         configuration.selectionLimit = 0
         configuration.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: configuration)

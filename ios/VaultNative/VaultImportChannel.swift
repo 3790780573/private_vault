@@ -50,7 +50,16 @@ final class VaultImportChannel {
         pending = result
         switch call.method {
         case "import.pickPhotos":
-            let picker = VaultPhotosPicker(stagingDirectory: root.appendingPathComponent("staging/picked", isDirectory: true))
+            let kind = args["kind"] as? String ?? "both"
+            let filter: PHPickerFilter = switch kind {
+            case "photo": .images
+            case "video": .videos
+            default: .any(of: [.images, .videos])
+            }
+            let picker = VaultPhotosPicker(
+                stagingDirectory: root.appendingPathComponent("staging/picked", isDirectory: true),
+                filter: filter
+            )
             photosPicker = picker
             picker.onPicked = { [weak self] files in self?.finishPhotos(files) }
             picker.onFailed = { [weak self] _ in self?.fail("import_failed") }
