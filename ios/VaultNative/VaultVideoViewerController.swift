@@ -71,7 +71,7 @@ final class VaultVideoViewerController: UIViewController {
         view.addSubview(errorLabel)
 
         controls.clipsToBounds = true
-        controls.layer.cornerRadius = 24
+        controls.layer.cornerRadius = 28
         controls.layer.cornerCurve = .continuous
         controls.layer.borderWidth = 0.6
         controls.layer.borderColor = UIColor.white.withAlphaComponent(0.20).cgColor
@@ -173,17 +173,16 @@ final class VaultVideoViewerController: UIViewController {
             width: width - 24,
             height: controlsHeight
         )
-        controls.layoutIfNeeded()
-        let contentWidth = controls.contentView.bounds.width
-        let contentHeight = controls.contentView.bounds.height
+        let contentWidth = width - 24
+        let contentHeight = controlsHeight
         playButton.frame = CGRect(x: 8, y: (contentHeight - 40) / 2, width: 40, height: 40)
         currentLabel.frame = CGRect(x: 52, y: 0, width: 44, height: contentHeight)
         durationLabel.frame = CGRect(x: contentWidth - 52, y: 0, width: 44, height: contentHeight)
         scrubber.frame = CGRect(
             x: 102,
-            y: (contentHeight - 28) / 2,
+            y: (contentHeight - 44) / 2,
             width: max(40, contentWidth - 102 - 58),
-            height: 28
+            height: 44
         )
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
         errorLabel.frame = CGRect(x: 28, y: height / 2 - 62, width: width - 56, height: 124)
@@ -220,6 +219,7 @@ final class VaultVideoViewerController: UIViewController {
                 ))
             }
             updateDuration()
+            updateBuffered()
             if !didAutoplay {
                 didAutoplay = true
                 player.play()

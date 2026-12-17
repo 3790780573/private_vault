@@ -119,8 +119,8 @@ final class VaultVideoScrubber: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        rail.backgroundColor = UIColor.white.withAlphaComponent(0.22)
-        buffer.backgroundColor = UIColor.white.withAlphaComponent(0.38)
+        rail.backgroundColor = UIColor.white.withAlphaComponent(0.20)
+        buffer.backgroundColor = UIColor.white.withAlphaComponent(0.50)
         progress.backgroundColor = .white
         thumb.backgroundColor = .white
         thumb.layer.shadowColor = UIColor.black.cgColor
@@ -145,7 +145,7 @@ final class VaultVideoScrubber: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = max(1, bounds.width)
-        let railHeight: CGFloat = 4
+        let railHeight: CGFloat = 5
         let y = (bounds.height - railHeight) / 2
         let played = CGFloat(max(0, min(1, value)))
         let buffered = CGFloat(max(0, min(1, bufferedValue)))
@@ -155,7 +155,7 @@ final class VaultVideoScrubber: UIView {
         buffer.layer.cornerRadius = railHeight / 2
         progress.frame = CGRect(x: 0, y: y, width: width * played, height: railHeight)
         progress.layer.cornerRadius = railHeight / 2
-        let diameter: CGFloat = 14
+        let diameter: CGFloat = 16
         thumb.frame = CGRect(
             x: max(0, min(width - diameter, width * played - diameter / 2)),
             y: (bounds.height - diameter) / 2,
@@ -177,9 +177,15 @@ final class VaultVideoScrubber: UIView {
         case .began:
             onBegan?()
             onChanged?(next)
+            UIView.animate(withDuration: 0.14) {
+                self.thumb.transform = CGAffineTransform(scaleX: 1.3, y: 1.3)
+            }
         case .changed:
             onChanged?(next)
         case .ended, .cancelled, .failed:
+            UIView.animate(withDuration: 0.14) {
+                self.thumb.transform = .identity
+            }
             onEnded?(next)
         default:
             break
