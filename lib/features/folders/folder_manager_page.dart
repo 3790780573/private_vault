@@ -88,6 +88,8 @@ class FolderManagerPage extends StatelessWidget {
         animation: controller,
         builder: (context, _) {
           final folders = controller.folders;
+          final maxHeight = MediaQuery.sizeOf(context).height * 0.58;
+          final contentHeight = folders.isEmpty ? 96.0 : folders.length * 72.0 + 8.0;
           return Column(
             children: [
               if (controller.error != null)
@@ -101,38 +103,47 @@ class FolderManagerPage extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                  child: VaultGlassSurface(
-                    kind: 'card',
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: ReorderableListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: folders.length,
-                      onReorder: (oldIndex, newIndex) => _reorder(context, folders, oldIndex, newIndex),
-                      itemBuilder: (context, index) {
-                        final folder = folders[index];
-                        return ListTile(
-                          key: ValueKey(folder.id),
-                          leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined, size: 22),
-                          title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: '重命名',
-                                onPressed: () => _rename(context, folder),
-                                icon: const Icon(Icons.edit_outlined),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: contentHeight < maxHeight ? contentHeight : maxHeight,
+                      child: VaultGlassSurface(
+                        kind: 'card',
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: folders.isEmpty
+                            ? const Center(child: Text('还没有文件夹'))
+                            : ReorderableListView.builder(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                itemCount: folders.length,
+                                onReorder: (oldIndex, newIndex) => _reorder(context, folders, oldIndex, newIndex),
+                                itemBuilder: (context, index) {
+                                  final folder = folders[index];
+                                  return ListTile(
+                                    key: ValueKey(folder.id),
+                                    leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined, size: 22),
+                                    title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: '重命名',
+                                          onPressed: () => _rename(context, folder),
+                                          icon: const Icon(Icons.edit_outlined),
+                                        ),
+                                        if (!folder.isDefault)
+                                          IconButton(
+                                            tooltip: '删除',
+                                            onPressed: () => _delete(context, folder),
+                                            icon: const Icon(Icons.delete_outline_rounded),
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               ),
-                              if (!folder.isDefault)
-                                IconButton(
-                                  tooltip: '删除',
-                                  onPressed: () => _delete(context, folder),
-                                  icon: const Icon(Icons.delete_outline_rounded),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
+                      ),
                     ),
                   ),
                 ),
