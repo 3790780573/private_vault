@@ -214,7 +214,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.0.5'),
+                  _aboutRow(aboutContext, '版本', '2.0.6'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
@@ -323,19 +323,16 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     Widget group(List<Widget> rows) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 104),
-        child: VaultGlassSurface(
-          kind: 'card',
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0)
-                Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
-              rows[i],
-            ],
-          ]),
-        ),
+      return VaultGlassSurface(
+        kind: 'card',
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
+            rows[i],
+          ],
+        ]),
       );
     }
     return Scaffold(
@@ -354,21 +351,18 @@ class _SettingsPageState extends State<SettingsPage> {
             _tile('unlock_credentials', '解锁方式与密码', icon: Icons.lock_outline_rounded, onTap: () => _openRekey(context)),
             _tile('recovery_key', '恢复密钥', icon: Icons.key_rounded, onTap: () => _openRekey(context)),
           ]),
-          _header('导入与存储'),
+          _header('导入与回收站'),
           group([
             ListTile(
               leading: const Icon(Icons.photo_library_outlined, size: 22),
               title: const Text('导入成功后自动删除相册原件'),
-              subtitle: Text(_settings.deleteOriginalsAfterImport ? '已开启，立即生效' : '未开启，每次导入前询问'),
+              subtitle: Text(_settings.deleteOriginalsAfterImport ? '已开启，立即生效' : '未开启，保留相册原件'),
               trailing: VaultGlassSwitch(
                 label: '导入成功后自动删除相册原件',
                 value: _settings.deleteOriginalsAfterImport,
                 onChanged: (value) => _saveSettings(_settings.copyWith(deleteOriginalsAfterImport: value)),
               ),
             ),
-          ]),
-          _header('回收站'),
-          group([
             _tile('trash_retention', '回收站保留天数', subtitle: _retentionLabel(_retention), icon: Icons.delete_outline_rounded, onTap: _pickRetention),
           ]),
           _header('隐私与显示'),
