@@ -23,7 +23,7 @@ private struct VaultGlassSurface: View {
 final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
     private let root = UIView()
     private let kind: String
-    private var host: UIHostingController?
+    private var host: UIHostingController<AnyView>?
 
     init(frame: CGRect, kind: String) {
         self.kind = kind
@@ -33,7 +33,7 @@ final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
         root.backgroundColor = .clear
         root.isUserInteractionEnabled = false
         if #available(iOS 26.0, *) {
-            let controller = UIHostingController(
+            let controller = UIHostingController<AnyView>(
                 rootView: AnyView(VaultGlassSurface(kind: kind))
             )
             controller.view.backgroundColor = .clear
