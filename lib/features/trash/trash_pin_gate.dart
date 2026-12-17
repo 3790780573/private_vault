@@ -17,9 +17,27 @@ class TrashPinGate extends StatefulWidget {
 class _TrashPinGateState extends State<TrashPinGate> {
   String _pin = '';
   bool _busy = false;
+  bool _statusLoading = true;
   int _lockSeconds = 0;
   String? _message;
   Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAttemptStatus();
+  }
+
+  Future<void> _loadAttemptStatus() async {
+    try {
+      final status = await widget.bridge.trashAttemptStatus();
+      if (!mounted) return;
+      setState(() => _statusLoading = false);
+      if (status.lockRemainingMs > 0) _startLock(status.lockRemainingMs);
+    } catch (_) {
+      if (mounted) setState(() => _statusLoading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -28,7 +46,7 @@ class _TrashPinGateState extends State<TrashPinGate> {
   }
 
   void _append(String digit) {
-    if (_busy || _lockSeconds > 0 || _pin.length >= 6) return;
+    if (_busy || _statusLoading || _lockSeconds > 0 || _pin.length >= 6) return;
     setState(() {
       _pin += digit;
       _message = null;
@@ -50,6 +68,14 @@ class _TrashPinGateState extends State<TrashPinGate> {
       widget.onUnlocked();
     } on VaultBridgeException catch (error) {
       if (!mounted) return;
+      if (error.code == 'vault_wiped') {
+        setState(() {
+          _busy = false;
+          _pin = '';
+          _message = '已连续输错，所有数据已清空';
+        });
+        return;
+      }
       final lockMs = error.lockRemainingMs ?? 0;
       final locked = error.code == 'locked' || lockMs > 0;
       setState(() {
@@ -91,8 +117,8 @@ class _TrashPinGateState extends State<TrashPinGate> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final editable = !_busy && _lockSeconds == 0;
-    final status = _message ?? (_lockSeconds > 0 ? '请等待 $_lockSeconds 秒后再试' : '回收站密码与解锁密码相互独立');
+    final editable = !_busy && !_statusLoading && _lockSeconds == 0;
+    final status = _message ?? (_statusLoading ? '正在读取安全状态…' : (_lockSeconds > 0 ? '请等待 $_lockSeconds 秒后再试' : '回收站密码与解锁密码相互独立'));
     final hasError = _message != null || _lockSeconds > 0;
     return Scaffold(
       body: SafeArea(

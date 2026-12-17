@@ -20,6 +20,7 @@ class UnlockPage extends StatefulWidget {
 class _UnlockPageState extends State<UnlockPage> {
   String _pin = '';
   bool _busy = false;
+  bool _statusLoading = true;
   int _failedAttempts = 0;
   int _lockSeconds = 0;
   String? _message;
@@ -31,6 +32,21 @@ class _UnlockPageState extends State<UnlockPage> {
   void initState() {
     super.initState();
     _loadMethod();
+    _loadAttemptStatus();
+  }
+
+  Future<void> _loadAttemptStatus() async {
+    try {
+      final status = await widget.bridge.unlockAttemptStatus();
+      if (!mounted) return;
+      setState(() {
+        _failedAttempts = status.failureCount;
+        _statusLoading = false;
+      });
+      if (status.lockRemainingMs > 0) _startLock(status.lockRemainingMs);
+    } catch (_) {
+      if (mounted) setState(() => _statusLoading = false);
+    }
   }
 
   Future<void> _loadMethod() async {
@@ -45,7 +61,7 @@ class _UnlockPageState extends State<UnlockPage> {
   }
 
   void _append(String digit) {
-    if (_busy || _lockSeconds > 0 || _pin.length >= 6) return;
+    if (_busy || _statusLoading || _lockSeconds > 0 || _pin.length >= 6) return;
     setState(() {
       _pin += digit;
       _message = null;
@@ -67,6 +83,14 @@ class _UnlockPageState extends State<UnlockPage> {
       widget.onUnlocked();
     } on VaultBridgeException catch (error) {
       if (!mounted) return;
+      if (error.code == 'vault_wiped') {
+        setState(() {
+          _busy = false;
+          _pin = '';
+          _message = '已连续输错，所有数据已清空';
+        });
+        return;
+      }
       final lockMs = error.lockRemainingMs ?? 0;
       final locked = error.code == 'locked' || lockMs > 0;
       setState(() {
@@ -165,9 +189,9 @@ class _UnlockPageState extends State<UnlockPage> {
         VaultGlassButton(label: '使用恢复密钥', icon: Icons.key_rounded, onPressed: _forgot, expanded: true),
       ]));
     }
-    final editable = !_busy && _lockSeconds == 0;
+    final editable = !_busy && !_statusLoading && _lockSeconds == 0;
     final showForgot = _failedAttempts >= 4 || _lockSeconds > 0;
-    final status = _message ?? (_lockSeconds > 0 ? '请等待 $_lockSeconds 秒后再试' : '请输入六位数字密码');
+    final status = _message ?? (_statusLoading ? '正在读取安全状态…' : (_lockSeconds > 0 ? '请等待 $_lockSeconds 秒后再试' : '请输入六位数字密码'));
     final hasError = _message != null || _lockSeconds > 0;
     return _scaffoldBody(Column(mainAxisSize: MainAxisSize.min, children: [
       _brandIcon(),

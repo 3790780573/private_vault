@@ -31,6 +31,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   final _oldTrash = TextEditingController();
   final _newTrash = TextEditingController();
   final _recoveryConfirm = TextEditingController();
+  final _recoveryMaster = TextEditingController();
   late final VaultRekeyBridge _bridge;
   String _proof = 'master';
   _RekeyStep _step = _RekeyStep.proof;
@@ -60,6 +61,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     _oldTrash.dispose();
     _newTrash.dispose();
     _recoveryConfirm.dispose();
+    _recoveryMaster.dispose();
     super.dispose();
   }
 
@@ -68,10 +70,13 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   String _message(Object error) {
     if (error is VaultBridgeException) {
       if (error.code == 'invalid_credential') return '当前主密码或恢复密钥不正确';
+      if (error.code == 'invalid_master_password') return '主密码错误';
+      if (error.code == 'invalid_recovery_key') return '恢复密钥错误';
       if (error.code == 'locked') return '尝试次数过多，请稍后再试';
       if (error.code == 'recovery_key_mismatch') return '新恢复密钥输入不一致';
       if (error.code == 'rekey_stale_plan') return '计划已失效，请重新开始';
       if (error.code == 'password_reused') return error.message.isNotEmpty ? error.message : '新密码不能与当前密码相同或重复';
+      if (error.code == 'vault_wiped') return '已连续输错，所有数据已清空';
       if (error.code == 'not_unlocked') return '保险库已锁定，请重新解锁';
       if (error.code == 'rekey_plan_missing' || error.code == 'rekey_plan_not_confirmed') {
         return '计划已失效，请重新开始';
@@ -117,15 +122,38 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     setState(() {
       _proof = proof;
       _current.clear();
+      _recoveryMaster.clear();
       _clearError();
     });
   }
 
-  void _continueProof() {
+  Future<void> _continueProof() async {
     if (_busy) return;
     final value = _current.text.trim();
+    if (_proof == 'recovery') {
+      final master = _recoveryMaster.text;
+      if (!isValidRecoveryKey(value)) {
+        setState(() => _localError = value.isEmpty ? '请输入当前恢复密钥' : '恢复密钥错误');
+        return;
+      }
+      if (master.trim().length < 8) {
+        setState(() => _localError = '请输入当前主密码');
+        return;
+      }
+      setState(() { _busy = true; _clearError(); });
+      try {
+        await _bridge.verifyIdentity(masterPassword: master, recoveryKey: value);
+        if (!mounted) return;
+        setState(() => _busy = false);
+        _go(_RekeyStep.newMaster);
+      } catch (error) {
+        if (!mounted) return;
+        setState(() { _busy = false; _error = _message(error); });
+      }
+      return;
+    }
     if (value.isEmpty) {
-      setState(() => _localError = _proof == 'master' ? '请输入当前主密码' : '请输入当前恢复密钥');
+      setState(() => _localError = '请输入当前主密码');
       return;
     }
     _go(_RekeyStep.newMaster);
@@ -250,6 +278,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     setState(() {
       _plan = null;
       _recoveryConfirm.clear();
+      _recoveryMaster.clear();
       _current.clear();
       _newMaster.clear();
       _newUnlock.clear();
@@ -404,28 +433,66 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
 
   Widget _proofContent() {
     final recovery = _proof == 'recovery';
-    return Column(children: [
-      if (widget.controller != null) ...[
-        _proofSelector(),
-        const SizedBox(height: 14),
-      ],
-      if (recovery)
-        VaultGlassSurface(
-          kind: 'card',
-          padding: const EdgeInsets.all(12),
-          child: RecoveryKeyField(controller: _current, enabled: !_busy, label: '当前恢复密钥'),
-        )
-      else
-        _glassField(
-          controller: _current,
-          label: '当前主密码',
-          obscure: true,
-          onSubmitted: (_) => _busy ? null : _continueProof(),
-        ),
-      _errorText(context),
-      const SizedBox(height: 16),
-      VaultGlassButton(label: '继续', onPressed: _busy ? null : _continueProof, expanded: true),
-    ]);
+    return AnimatedBuilder(
+      animation: Listenable.merge([_current, _recoveryMaster]),
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final recoveryValue = _current.text.trim();
+        final recoveryFormatOk = isValidRecoveryKey(recoveryValue);
+        final canSubmit = recovery
+            ? recoveryFormatOk && _recoveryMaster.text.trim().length >= 8 && !_busy
+            : recoveryValue.isNotEmpty && !_busy;
+        return Column(children: [
+          if (widget.controller != null) ...[
+            _proofSelector(),
+            const SizedBox(height: 14),
+          ],
+          if (recovery) ...[
+            VaultGlassSurface(
+              kind: 'card',
+              padding: const EdgeInsets.all(12),
+              child: RecoveryKeyField(controller: _current, enabled: !_busy, label: '当前恢复密钥'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  recoveryValue.isEmpty
+                      ? '请输入 16 位恢复密钥'
+                      : (recoveryFormatOk ? '恢复密钥格式正确' : '恢复密钥格式或长度不正确'),
+                  style: TextStyle(fontSize: 12, color: recoveryFormatOk ? scheme.primary : scheme.error),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _glassField(
+              controller: _recoveryMaster,
+              label: '当前主密码',
+              obscure: true,
+              onSubmitted: (_) {
+                if (canSubmit) _continueProof();
+              },
+            ),
+          ] else
+            _glassField(
+              controller: _current,
+              label: '当前主密码',
+              obscure: true,
+              onSubmitted: (_) {
+                if (canSubmit) _continueProof();
+              },
+            ),
+          _errorText(context),
+          const SizedBox(height: 16),
+          VaultGlassButton(
+            label: _busy ? '正在验证…' : (recovery ? '验证身份' : '继续'),
+            onPressed: canSubmit ? _continueProof : null,
+            expanded: true,
+          ),
+        ]);
+      },
+    );
   }
 
   Widget _proofSelector() {
@@ -487,8 +554,8 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   Widget _form() {
     final (title, subtitle) = switch (_step) {
       _RekeyStep.proof => (
-          _proof == 'master' ? '验证当前身份' : '用恢复密钥找回',
-          _proof == 'master' ? '输入当前主密码，确认是你本人在操作。' : '输入当前恢复密钥，验证后可以重设全部凭据。',
+          _proof == 'master' ? '验证当前身份' : '验证当前身份',
+          _proof == 'master' ? '输入当前主密码，确认是你本人在操作。' : '输入当前主密码和恢复密钥，两项都通过后才能重设解锁密码。',
         ),
       _RekeyStep.newMaster => ('设置新主密码', '至少八个字符，不要复用其他账户密码。'),
       _RekeyStep.newUnlock => ('设置新解锁密码', '统一使用六位数字密码。'),

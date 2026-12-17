@@ -29,6 +29,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final VaultPreferencesStore _preferences = VaultPreferencesStore();
   TrashRetention _retention = TrashRetention.days30;
   VaultPreferences _settings = VaultPreferences();
+  bool _wiping = false;
 
   @override
   void initState() {
@@ -213,7 +214,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.0.3'),
+                  _aboutRow(aboutContext, '版本', '2.0.4'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
@@ -229,6 +230,31 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _wipeAll() async {
+    if (_wiping) return;
+    final ok = await showVaultDialog<bool>(
+      context: context,
+      builder: (dialogContext) => VaultGlassDialog(
+        title: Text('清空所有数据？', style: Theme.of(dialogContext).textTheme.titleLarge),
+        content: const Text('将删除全部照片、视频、文件、回收站、密钥和设置，无法恢复。清空后相当于重新安装。', textAlign: TextAlign.center),
+        actions: [
+          VaultGlassButton(label: '取消', onPressed: () => Navigator.pop(dialogContext, false)),
+          VaultGlassButton(label: '确认清空', onPressed: () => Navigator.pop(dialogContext, true)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _wiping = true);
+    try {
+      await widget.bridge.clearAllData();
+      VaultBridge.wipeEvents.value += 1;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _wiping = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('清空失败，请重试')));
+    }
   }
 
   Widget _aboutRow(BuildContext context, String label, String value) {
@@ -295,6 +321,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     Widget group(List<Widget> rows) {
       return VaultGlassSurface(
         kind: 'card',
@@ -376,6 +403,20 @@ class _SettingsPageState extends State<SettingsPage> {
             _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
             _tile('about', '关于相匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
           ]),
+          const SizedBox(height: 18),
+          VaultGlassSurface(
+            kind: 'card',
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              title: Text(
+                '清空所有数据',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
+              ),
+              onTap: _wiping ? null : _wipeAll,
+            ),
+          ),
+          const SizedBox(height: 20),
         ],
         ),
       ),
