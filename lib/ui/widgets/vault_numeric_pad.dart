@@ -2,6 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'vault_glass_surface.dart';
 
+class VaultPinDots extends StatelessWidget {
+  const VaultPinDots({
+    super.key,
+    required this.length,
+    this.total = 6,
+    this.error = false,
+  });
+
+  final int length;
+  final int total;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final emptyBorder = error ? scheme.error : scheme.onSurface.withAlpha(100);
+    return Semantics(
+      label: '已输入 $length 位，共 $total 位',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < total; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              width: 13,
+              height: 13,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < length ? (error ? scheme.error : scheme.primary) : Colors.transparent,
+                border: Border.all(color: i < length ? Colors.transparent : emptyBorder, width: 1.5),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class VaultNumericPad extends StatelessWidget {
   const VaultNumericPad({
     super.key,
@@ -20,34 +60,40 @@ class VaultNumericPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _keys.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 1.35,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 296),
+        child: GridView.builder(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _keys.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            childAspectRatio: 1,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+          ),
+          itemBuilder: (context, index) {
+            final key = _keys[index];
+            if (key.isEmpty) return const SizedBox.shrink();
+            if (key == 'backspace') {
+              return _PadButton(
+                semanticsLabel: '删除一位',
+                enabled: enabled,
+                icon: Icons.backspace_outlined,
+                onTap: onBackspace,
+              );
+            }
+            return _PadButton(
+              semanticsLabel: key,
+              enabled: enabled,
+              label: key,
+              onTap: () => onDigit(key),
+            );
+          },
+        ),
       ),
-      itemBuilder: (context, index) {
-        final key = _keys[index];
-        if (key.isEmpty) return const SizedBox.shrink();
-        if (key == 'backspace') {
-          return _PadButton(
-            semanticsLabel: '删除一位',
-            enabled: enabled,
-            icon: Icons.backspace_outlined,
-            onTap: onBackspace,
-          );
-        }
-        return _PadButton(
-          semanticsLabel: key,
-          enabled: enabled,
-          label: key,
-          onTap: () => onDigit(key),
-        );
-      },
     );
   }
 }
@@ -97,7 +143,7 @@ class _PadButton extends StatelessWidget {
                     : null,
                 child: Center(
                   child: icon != null
-                      ? Icon(icon, size: 26, color: scheme.onSurface)
+                      ? Icon(icon, size: 25, color: scheme.onSurface)
                       : Text(
                           label!,
                           style: theme.textTheme.headlineSmall?.copyWith(
