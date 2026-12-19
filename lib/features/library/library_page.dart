@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import '../../core/vault_preferences_store.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
@@ -168,7 +169,38 @@ class _LibraryPageState extends State<LibraryPage> {
       ..clear()
       ..addAll(controller.visibleItems.map((item) => item.id));
   });
-  Future<void> _showItemMenu(BuildContext context, VaultItemRecord item) async {
+  Future<void> _showItemMenu(BuildContext context, VaultItemRecord item, {Offset? position}) async {
+    final pos = position;
+    if (pos != null) {
+      final items = <Map<String, Object?>>[
+        {'id': 'view', 'label': '查看'},
+        {'id': 'favorite', 'label': '收藏'},
+        {'id': 'detail', 'label': '详情'},
+        {'id': 'move', 'label': '移动到文件夹'},
+        {'id': 'select', 'label': '批量选择'},
+        {'id': 'delete', 'label': '移入回收站', 'destructive': true},
+      ];
+      final action = await const MethodChannel('private_vault/context_menu').invokeMethod<String>(
+        'show',
+        {'x': pos.dx, 'y': pos.dy, 'items': items},
+      );
+      if (!mounted || action == null) return;
+      switch (action) {
+        case 'view':
+          await _open(context, item);
+        case 'favorite':
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('收藏功能开发中')));
+        case 'detail':
+          await _showDetail(context, item);
+        case 'move':
+          _openFolders(context);
+        case 'select':
+          setState(() => _selected.add(item.id));
+        case 'delete':
+          await _deleteItem(context, item);
+      }
+      return;
+    }
     final action = await showVaultMenu<_LibraryMenuAction>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -205,6 +237,21 @@ class _LibraryPageState extends State<LibraryPage> {
     } else if (action == _LibraryMenuAction.select) {
       setState(() => _selected.add(item.id));
     }
+  }
+
+  Future<void> _showDetail(BuildContext context, VaultItemRecord item) async {
+    final date = DateTime.fromMillisecondsSinceEpoch(item.importedAtUtcMs).toLocal();
+    final text = '${date.month}月${date.day}日 ${date.hour}:${date.minute}\n'
+        '${item.uti}\n'
+        '大小：${item.sizeBytes} 字节';
+    await showVaultDialog<void>(
+      context: context,
+      builder: (dialogContext) => VaultGlassDialog(
+        title: Text(item.displayName, style: Theme.of(dialogContext).textTheme.titleLarge),
+        content: Text(text, textAlign: TextAlign.center),
+        actions: [VaultGlassButton(label: '关闭', onPressed: () => Navigator.pop(dialogContext))],
+      ),
+    );
   }
   Future<void> _deleteSelected() async {
     if (_selected.isEmpty) return;
@@ -332,7 +379,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         selecting: _selecting,
                         selected: _selected.contains(item.id),
                         onTap: () => _selecting ? _toggleSelection(item.id) : _open(context, item),
-                        onLongPress: () => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item),
+                        onLongPressAt: (position) => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item, position: position),
                         onMore: () => _showItemMenu(context, item),
                       );
                     },
@@ -349,7 +396,7 @@ class _LibraryPageState extends State<LibraryPage> {
                       selecting: _selecting,
                       selected: _selected.contains(item.id),
                       onTap: () => _selecting ? _toggleSelection(item.id) : _open(context, item),
-                      onLongPress: () => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item),
+                      onLongPressAt: (position) => _selecting ? _toggleSelection(item.id) : _showItemMenu(context, item, position: position),
                     );
                   },
                 );
@@ -479,12 +526,12 @@ String _visibleName(VaultItemRecord item) {
 }
 
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPress});
+  const _ItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPressAt});
   final VaultItemRecord item;
   final bool selecting;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final void Function(Offset)? onLongPressAt;
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
@@ -492,7 +539,9 @@ class _ItemTile extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        onLongPress: onLongPress,
+        onLongPressStart: onLongPressAt == null
+            ? null
+            : (details) => onLongPressAt!(details.globalPosition),
         child: Stack(fit: StackFit.expand, children: [
           VaultThumbnailImage(item: item),
           if (selected) const ColoredBox(color: Color(0x33000000)),
@@ -504,12 +553,12 @@ class _ItemTile extends StatelessWidget {
 }
 
 class _ListItemTile extends StatelessWidget {
-  const _ListItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPress, required this.onMore});
+  const _ListItemTile({required this.item, required this.selecting, required this.selected, required this.onTap, required this.onLongPressAt, required this.onMore});
   final VaultItemRecord item;
   final bool selecting;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final void Function(Offset)? onLongPressAt;
   final VoidCallback onMore;
 
   String get _date {
@@ -523,7 +572,9 @@ class _ListItemTile extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      onLongPress: onLongPress,
+      onLongPressStart: onLongPressAt == null
+          ? null
+          : (details) => onLongPressAt!(details.globalPosition),
       child: SizedBox(
         height: 92,
         child: Row(children: [

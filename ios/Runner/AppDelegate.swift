@@ -4,6 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate {
     private var startupGuard: VaultBootstrapGuard?
+    private var contextMenu: VaultContextMenuController?
 
     override func application(
         _ application: UIApplication,
@@ -40,6 +41,9 @@ import UIKit
                 VaultGlassSegmentFactory(messenger: registrar.messenger()),
                 withId: "private_vault/glass_segment"
             )
+        }
+        if let registrar = self.registrar(forPlugin: "VaultContextMenu") {
+            contextMenu = VaultContextMenuController(messenger: registrar.messenger())
         }
         return super.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
