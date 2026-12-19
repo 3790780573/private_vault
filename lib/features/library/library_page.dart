@@ -25,6 +25,7 @@ class LibraryPage extends StatefulWidget {
     this.onManageFolders,
     this.onViewerOpened,
     this.onViewerClosed,
+    this.favoritesOnly = false,
     this.dataBridge,
     this.bridge,
   });
@@ -33,6 +34,7 @@ class LibraryPage extends StatefulWidget {
   final VoidCallback? onManageFolders;
   final VoidCallback? onViewerOpened;
   final ValueChanged<bool>? onViewerClosed;
+  final bool favoritesOnly;
   final VaultDataBridge? dataBridge;
   final VaultBridge? bridge;
   @override
@@ -113,6 +115,18 @@ class _LibraryPageState extends State<LibraryPage> {
     if (onManageFolders != null) { onManageFolders!(); return; }
     Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => FolderManagerPage(controller: controller)));
   }
+  void _openFavorites(BuildContext context) {
+    Navigator.of(context).push(VaultSpringPageRoute(
+      builder: (_) => LibraryPage(
+        controller: controller,
+        favoritesOnly: true,
+        onImport: (_) {},
+        onViewerOpened: widget.onViewerOpened,
+        onViewerClosed: widget.onViewerClosed,
+        bridge: widget.bridge,
+      ),
+    ));
+  }
   Future<void> _open(BuildContext context, VaultItemRecord item) async {
     widget.onViewerOpened?.call();
     var closedInBackground = false;
@@ -177,8 +191,8 @@ class _LibraryPageState extends State<LibraryPage> {
         {'id': 'view', 'label': '查看'},
         {'id': 'favorite', 'label': favorite ? '取消收藏' : '收藏'},
         {'id': 'detail', 'label': '详情'},
-        {'id': 'move', 'label': '移动到文件夹'},
-        {'id': 'select', 'label': '批量选择'},
+        if (!widget.favoritesOnly) {'id': 'move', 'label': '移动到文件夹'},
+        if (!widget.favoritesOnly) {'id': 'select', 'label': '批量选择'},
         {'id': 'delete', 'label': '移入回收站', 'destructive': true},
       ];
       final action = await const MethodChannel('private_vault/context_menu').invokeMethod<String>(
@@ -280,7 +294,11 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(animation: controller, builder: (context, _) {
-      final items = controller.visibleItems;
+      final items = widget.favoritesOnly
+          ? controller.library.items
+                .where((item) => item.isFavorite && item.category == controller.category)
+                .toList()
+          : controller.visibleItems;
       final theme = Theme.of(context);
       final scheme = theme.colorScheme;
       int countFor(MediaCategory category) =>
@@ -304,7 +322,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: Row(children: [
                   if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_selecting ? '已选择 ${_selected.length} 项' : '相匣', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(_selecting ? '已选择 ${_selected.length} 项' : (widget.favoritesOnly ? '收藏' : '相匣'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,
@@ -321,8 +339,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   if (_selecting) ...[
                     IconButton(tooltip: '全选', onPressed: _selectAll, icon: const Icon(Icons.select_all_rounded)),
                     IconButton(tooltip: '移到回收站', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
-                  ] else
-                    IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
+                  ] else if (!widget.favoritesOnly)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(tooltip: '收藏', onPressed: () => _openFavorites(context), icon: const Icon(Icons.favorite_border_rounded)),
+                      IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),
+                    ]),
                 ]),
               ),
               if (!_selecting) ...[
@@ -344,7 +365,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
+                if (!widget.favoritesOnly) ...[
+                  SizedBox(
                   height: 36,
                   child: VaultGlassSurface(
                     kind: 'capsule',
@@ -354,7 +376,8 @@ class _LibraryPageState extends State<LibraryPage> {
                         _folderChip(context, folderLabel(folder.name, folder.id), controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
                     ]),
                   ),
-                ),
+                  ),
+                ],
               ],
             ]),
           ),
@@ -405,7 +428,7 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         ])),
-        floatingActionButton: _selecting
+        floatingActionButton: _selecting || widget.favoritesOnly
             ? null
             : VaultGlassButton(
                 onPressed: () => onImport(_importSource),
