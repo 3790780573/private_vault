@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'vault_glass_surface.dart';
 
 class VaultGlassDialog extends StatelessWidget {
@@ -136,8 +138,8 @@ class _VaultGlassButtonState extends State<VaultGlassButton> with SingleTickerPr
   }
 }
 
-/// Standard iOS switch (complete track and thumb), used inside glass groups.
-class VaultGlassSwitch extends StatelessWidget {
+/// Native iOS 26 Liquid Glass switch, with a Cupertino fallback elsewhere.
+class VaultGlassSwitch extends StatefulWidget {
   const VaultGlassSwitch({
     super.key,
     required this.value,
@@ -150,10 +152,49 @@ class VaultGlassSwitch extends StatelessWidget {
   final String? label;
 
   @override
+  State<VaultGlassSwitch> createState() => _VaultGlassSwitchState();
+}
+
+class _VaultGlassSwitchState extends State<VaultGlassSwitch> {
+  MethodChannel? _channel;
+
+  void _onCreated(int viewId) {
+    final channel = MethodChannel('private_vault/glass_switch/$viewId');
+    channel.setMethodCallHandler((call) async {
+      if (call.method != 'changed') return;
+      final value = call.arguments;
+      if (value is bool) widget.onChanged?.call(value);
+    });
+    _channel = channel;
+  }
+
+  @override
+  void dispose() {
+    _channel?.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!Platform.isIOS) {
+      return Semantics(
+        label: widget.label,
+        child: CupertinoSwitch(value: widget.value, onChanged: widget.onChanged),
+      );
+    }
     return Semantics(
-      label: label,
-      child: CupertinoSwitch(value: value, onChanged: onChanged),
+      label: widget.label,
+      child: SizedBox(
+        width: 51,
+        height: 31,
+        child: UiKitView(
+          key: ValueKey('glass-switch-${widget.value}'),
+          viewType: 'private_vault/glass_switch',
+          creationParams: <String, Object?>{'value': widget.value},
+          creationParamsCodec: const StandardMessageCodec(),
+          onPlatformViewCreated: _onCreated,
+        ),
+      ),
     );
   }
 }

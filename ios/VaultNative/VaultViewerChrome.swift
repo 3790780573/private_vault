@@ -1,6 +1,15 @@
 import UIKit
 import UniformTypeIdentifiers
 
+enum VaultViewerGlassMaterial {
+    static func effect() -> UIVisualEffect {
+        if #available(iOS 26.0, *) {
+            return UIGlassEffect()
+        }
+        return UIBlurEffect(style: .systemUltraThinMaterialDark)
+    }
+}
+
 struct VaultViewerMetadata {
     let displayName: String
     let uti: String
@@ -44,7 +53,7 @@ struct VaultViewerMetadata {
 
 final class VaultViewerTopBar: UIView {
     let backButton = UIButton(type: .system)
-    private let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let blurView = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
     private let dateLabel = UILabel()
     private let infoLabel = UILabel()
 

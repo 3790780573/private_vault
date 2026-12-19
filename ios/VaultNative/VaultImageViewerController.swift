@@ -7,6 +7,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let errorLabel = UILabel()
+    private let navigator = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let navigatorImage = UIImageView()
+    private let navigatorFrame = UIView()
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
@@ -66,6 +69,21 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         }
         view.addSubview(topBar)
 
+        navigator.layer.cornerRadius = 14
+        navigator.layer.cornerCurve = .continuous
+        navigator.clipsToBounds = true
+        navigator.layer.borderWidth = 0.6
+        navigator.layer.borderColor = UIColor.white.withAlphaComponent(0.24).cgColor
+        navigator.alpha = 0
+        navigator.isUserInteractionEnabled = false
+        navigatorImage.contentMode = .scaleAspectFit
+        navigatorFrame.layer.borderColor = UIColor.white.cgColor
+        navigatorFrame.layer.borderWidth = 1.5
+        navigatorFrame.backgroundColor = .clear
+        navigator.contentView.addSubview(navigatorImage)
+        navigator.contentView.addSubview(navigatorFrame)
+        view.addSubview(navigator)
+
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
         scrollView.addGestureRecognizer(doubleTap)
@@ -82,6 +100,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         super.viewDidLayoutSubviews()
         topBar.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 8, width: view.bounds.width - 24, height: 58)
         errorLabel.frame = CGRect(x: 24, y: view.bounds.midY - 30, width: view.bounds.width - 48, height: 60)
+        navigator.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 70, width: 128, height: 160)
+        navigator.layoutIfNeeded()
+        updateNavigator()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -96,6 +117,45 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
         imageView
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { updateNavigator() }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { updateNavigator() }
+
+    private func updateNavigator() {
+        if scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01 {
+            if navigator.alpha > 0 {
+                UIView.animate(withDuration: 0.15) { self.navigator.alpha = 0 }
+            }
+            return
+        }
+        navigator.alpha = 1
+        guard let image = imageView.image, image.size.width > 0, image.size.height > 0 else { return }
+        let bounds = navigator.contentView.bounds
+        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
+        let displayedWidth = image.size.width * scale
+        let displayedHeight = image.size.height * scale
+        navigatorImage.frame = CGRect(
+            x: (bounds.width - displayedWidth) / 2,
+            y: (bounds.height - displayedHeight) / 2,
+            width: displayedWidth,
+            height: displayedHeight
+        )
+        navigatorImage.image = image
+        let visible = scrollView.convert(scrollView.bounds, to: imageView)
+        let logical = imageView.bounds
+        guard logical.width > 0, logical.height > 0 else { return }
+        let nx = visible.origin.x / logical.width
+        let ny = visible.origin.y / logical.height
+        let nw = visible.width / logical.width
+        let nh = visible.height / logical.height
+        navigatorFrame.frame = CGRect(
+            x: navigatorImage.frame.minX + nx * navigatorImage.frame.width,
+            y: navigatorImage.frame.minY + ny * navigatorImage.frame.height,
+            width: nw * navigatorImage.frame.width,
+            height: nh * navigatorImage.frame.height
+        )
     }
 
     @objc private func closeTapped() { closeAndCleanup(background: false) }

@@ -32,6 +32,10 @@ import UIKit
                     withId: "private_vault/liquid_glass_\(kind)"
                 )
             }
+            registrar.register(
+                VaultGlassSwitchFactory(messenger: registrar.messenger()),
+                withId: "private_vault/glass_switch"
+            )
         }
         return super.application(application, didFinishLaunchingWithOptions: launchOptions)
     }

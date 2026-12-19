@@ -11,8 +11,9 @@ final class VaultVideoViewerController: UIViewController {
     private let tapView = UIView()
     private let loadingView = UIActivityIndicatorView(style: .large)
     private let errorLabel = UILabel()
-    private let controls = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let controls = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
     private let playButton = UIButton(type: .system)
+    private let speedButton = UIButton(type: .system)
     private let currentLabel = UILabel()
     private let durationLabel = UILabel()
     private let scrubber = VaultVideoScrubber()
@@ -32,6 +33,7 @@ final class VaultVideoViewerController: UIViewController {
     private var isScrubbing = false
     private var didAutoplay = false
     private var playbackEnded = false
+    private var playbackSpeed: Float = 1.0
     private var cleaned = false
     private var closedForBackground = false
 
@@ -87,6 +89,12 @@ final class VaultVideoViewerController: UIViewController {
         playButton.tintColor = .white
         playButton.addTarget(self, action: #selector(togglePlayback), for: .touchUpInside)
         playButton.accessibilityLabel = "播放或暂停"
+        speedButton.tintColor = .white
+        speedButton.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        speedButton.setTitle(Self.speedTitle(playbackSpeed), for: .normal)
+        speedButton.menu = speedMenu()
+        speedButton.showsMenuAsPrimaryAction = true
+        speedButton.accessibilityLabel = "播放速度"
         currentLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         durationLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         for label in [currentLabel, durationLabel] {
@@ -96,6 +104,7 @@ final class VaultVideoViewerController: UIViewController {
         currentLabel.text = "0:00"
         durationLabel.text = "0:00"
         controls.contentView.addSubview(playButton)
+        controls.contentView.addSubview(speedButton)
         controls.contentView.addSubview(currentLabel)
         controls.contentView.addSubview(scrubber)
         controls.contentView.addSubview(durationLabel)
@@ -205,12 +214,13 @@ final class VaultVideoViewerController: UIViewController {
         let contentWidth = width - 24
         let contentHeight = controlsHeight
         playButton.frame = CGRect(x: 8, y: (contentHeight - 40) / 2, width: 40, height: 40)
-        currentLabel.frame = CGRect(x: 52, y: 0, width: 44, height: contentHeight)
+        speedButton.frame = CGRect(x: 54, y: (contentHeight - 36) / 2, width: 46, height: 36)
+        currentLabel.frame = CGRect(x: 106, y: 0, width: 44, height: contentHeight)
         durationLabel.frame = CGRect(x: contentWidth - 52, y: 0, width: 44, height: contentHeight)
         scrubber.frame = CGRect(
-            x: 102,
+            x: 154,
             y: (contentHeight - 44) / 2,
-            width: max(40, contentWidth - 102 - 58),
+            width: max(40, contentWidth - 154 - 58),
             height: 44
         )
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
@@ -255,6 +265,7 @@ final class VaultVideoViewerController: UIViewController {
             if !didAutoplay {
                 didAutoplay = true
                 player.play()
+                player.rate = playbackSpeed
             }
         case .failed:
             loadingView.stopAnimating()
@@ -380,6 +391,34 @@ final class VaultVideoViewerController: UIViewController {
         playButton.setImage(UIImage(systemName: symbol, withConfiguration: configuration), for: .normal)
     }
 
+    private static func speedTitle(_ speed: Float) -> String {
+        speed == 1.0 ? "1x" : (speed == 1.5 ? "1.5x" : (speed == 2.0 ? "2x" : "3x"))
+    }
+
+    private func speedMenu() -> UIMenu {
+        let speeds: [Float] = [1.0, 1.5, 2.0, 3.0]
+        let actions = speeds.map { speed in
+            UIAction(
+                title: Self.speedTitle(speed),
+                state: speed == playbackSpeed ? .on : .off
+            ) { [weak self] _ in
+                self?.setPlaybackSpeed(speed)
+            }
+        }
+        return UIMenu(title: "播放速度", children: actions)
+    }
+
+    private func setPlaybackSpeed(_ speed: Float) {
+        playbackSpeed = speed
+        player.defaultRate = speed
+        if player.timeControlStatus == .playing {
+            player.rate = speed
+        }
+        speedButton.setTitle(Self.speedTitle(speed), for: .normal)
+        speedButton.menu = speedMenu()
+        scheduleHideTimer()
+    }
+
     private func revealControls() {
         hideTimer?.invalidate()
         hideTimer = nil
@@ -426,11 +465,16 @@ final class VaultVideoViewerController: UIViewController {
     @objc private func togglePlayback() {
         if playbackEnded {
             playbackEnded = false
-            player.seek(to: .zero) { [weak self] _ in self?.player.play() }
+            player.seek(to: .zero) { [weak self] _ in
+                guard let self = self else { return }
+                self.player.play()
+                self.player.rate = self.playbackSpeed
+            }
         } else if player.timeControlStatus == .playing {
             player.pause()
         } else {
             player.play()
+            player.rate = playbackSpeed
         }
         updatePlayButton()
         revealControls()
