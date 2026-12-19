@@ -217,6 +217,16 @@ class _LibraryPageState extends State<LibraryPage> {
       final items = controller.visibleItems;
       final theme = Theme.of(context);
       final scheme = theme.colorScheme;
+      int countFor(MediaCategory category) =>
+          controller.library.items.where((item) => item.category == category).length;
+      String folderLabel(String name, String? folderId) {
+        final count = folderId == null
+            ? countFor(controller.category)
+            : controller.library.items
+                  .where((item) => item.category == controller.category && item.folderId == folderId)
+                  .length;
+        return '$name $count';
+      }
       return Scaffold(
         body: SafeArea(bottom: false, child: Column(children: [
           Padding(
@@ -256,7 +266,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   padding: const EdgeInsets.all(3),
                   child: VaultGlassSegment(
                     labels: [
-                      for (final category in MediaCategory.values) _categoryLabel(category),
+                      for (final category in MediaCategory.values)
+                        '${_categoryLabel(category)} ${countFor(category)}',
                     ],
                     selectedIndex: controller.category.index,
                     onChanged: (index) {
@@ -272,9 +283,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: VaultGlassSurface(
                     kind: 'capsule',
                     child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
-                      _folderChip(context, '全部', controller.selectedFolderId == null, () => controller.selectFolder(null)),
+                      _folderChip(context, folderLabel('全部', null), controller.selectedFolderId == null, () => controller.selectFolder(null)),
                       for (final folder in controller.folders)
-                        _folderChip(context, folder.name, controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
+                        _folderChip(context, folderLabel(folder.name, folder.id), controller.selectedFolderId == folder.id, () => controller.selectFolder(folder.id)),
                     ]),
                   ),
                 ),
