@@ -190,6 +190,8 @@ class _TrashPageState extends State<TrashPage> {
         final entries = widget.controller.trash.items
             .where((entry) => entry.item.category == widget.controller.category)
             .toList();
+        int countFor(MediaCategory category) =>
+            widget.controller.trash.items.where((entry) => entry.item.category == category).length;
         final theme = Theme.of(context);
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
@@ -236,10 +238,10 @@ class _TrashPageState extends State<TrashPage> {
                     labels: [
                       for (final category in MediaCategory.values)
                         category == MediaCategory.photo
-                            ? '照片'
+                            ? '照片 ${countFor(category)}'
                             : category == MediaCategory.video
-                                ? '视频'
-                                : '文件',
+                                ? '视频 ${countFor(category)}'
+                                : '文件 ${countFor(category)}',
                     ],
                     selectedIndex: widget.controller.category.index,
                     onChanged: (index) {

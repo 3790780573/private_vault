@@ -12,7 +12,7 @@ private struct VaultGlassSurface: View {
         case "circle": AnyShape(Circle())
         default: AnyShape(Capsule())
         }
-        let rim = kind == "card" ? Color.white.opacity(0.14) : Color.white.opacity(0.22)
+        let rim = kind == "card" ? Color.white.opacity(0.10) : Color.white.opacity(0.16)
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .glassEffect(.regular.interactive(), in: shape)

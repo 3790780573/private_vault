@@ -91,6 +91,7 @@ final class VaultViewerTopBar: UIView {
         infoLabel.adjustsFontSizeToFitWidth = true
         infoLabel.minimumScaleFactor = 0.68
         infoLabel.lineBreakMode = .byTruncatingTail
+        infoLabel.isHidden = true
         addSubview(infoLabel)
     }
 

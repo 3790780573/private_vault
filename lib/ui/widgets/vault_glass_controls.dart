@@ -169,6 +169,14 @@ class _VaultGlassSwitchState extends State<VaultGlassSwitch> {
   }
 
   @override
+  void didUpdateWidget(covariant VaultGlassSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value && _channel != null) {
+      _channel!.invokeMethod('setValue', widget.value);
+    }
+  }
+
+  @override
   void dispose() {
     _channel?.setMethodCallHandler(null);
     super.dispose();
@@ -188,7 +196,6 @@ class _VaultGlassSwitchState extends State<VaultGlassSwitch> {
         width: 51,
         height: 31,
         child: UiKitView(
-          key: ValueKey('glass-switch-${widget.value}'),
           viewType: 'private_vault/glass_switch',
           creationParams: <String, Object?>{'value': widget.value},
           creationParamsCodec: const StandardMessageCodec(),

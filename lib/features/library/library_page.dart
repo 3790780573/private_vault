@@ -115,8 +115,24 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _open(BuildContext context, VaultItemRecord item) async {
     widget.onViewerOpened?.call();
     var closedInBackground = false;
+    VaultItemRecord? pendingItem;
     try {
-      closedInBackground = await (dataBridge ?? VaultDataBridge()).openViewer(item);
+      closedInBackground = await (dataBridge ?? VaultDataBridge()).openViewer(
+        item,
+        onPrevious: () {
+          final items = controller.visibleItems;
+          final index = items.indexWhere((entry) => entry.id == item.id);
+          if (index > 0) pendingItem = items[index - 1];
+        },
+        onNext: () {
+          final items = controller.visibleItems;
+          final index = items.indexWhere((entry) => entry.id == item.id);
+          if (index >= 0 && index < items.length - 1) pendingItem = items[index + 1];
+        },
+        onDelete: () {
+          controller.deleteItem(itemId: item.id, nowMs: DateTime.now().millisecondsSinceEpoch);
+        },
+      );
     } on VaultBridgeException catch (error) {
       if (!context.mounted) return;
       final message = switch (error.code) {
@@ -131,6 +147,8 @@ class _LibraryPageState extends State<LibraryPage> {
     } finally {
       widget.onViewerClosed?.call(closedInBackground);
     }
+    if (!context.mounted || pendingItem == null) return;
+    await _open(context, pendingItem!);
   }
   Future<void> _deleteItem(BuildContext context, VaultItemRecord item) async {
     final moved = controller.deleteItem(itemId: item.id, nowMs: DateTime.now().millisecondsSinceEpoch);

@@ -16,6 +16,15 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let nextGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
     private let previousButton = UIButton(type: .system)
     private let nextButton = UIButton(type: .system)
+    private let bottomGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let favoriteButton = UIButton(type: .system)
+    private let deleteButton = UIButton(type: .system)
+    private let detailButton = UIButton(type: .system)
+    private let detailPopup = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let detailDateLabel = UILabel()
+    private let detailMetaLabel = UILabel()
+    private var pixelWidth = 0
+    private var pixelHeight = 0
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
@@ -65,12 +74,16 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
         if let image = image {
             if let cgImage = image.cgImage {
+                pixelWidth = cgImage.width
+                pixelHeight = cgImage.height
                 topBar.updateInfo(metadata.infoText(width: cgImage.width, height: cgImage.height))
             } else if image.size.width > 0, image.size.height > 0 {
                 let scale = image.scale
+                pixelWidth = Int((image.size.width * scale).rounded())
+                pixelHeight = Int((image.size.height * scale).rounded())
                 topBar.updateInfo(metadata.infoText(
-                    width: Int((image.size.width * scale).rounded()),
-                    height: Int((image.size.height * scale).rounded())
+                    width: pixelWidth,
+                    height: pixelHeight
                 ))
             }
         } else {
@@ -81,6 +94,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
             errorLabel.numberOfLines = 0
             view.addSubview(errorLabel)
         }
+        detailDateLabel.text = metadata.dateLabel
+        detailMetaLabel.text = metadata.infoText(width: pixelWidth, height: pixelHeight)
+        bottomGlass.alpha = 1
         view.addSubview(topBar)
 
         navigator.layer.cornerRadius = 14
@@ -102,6 +118,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         configureGlassButton(nextGlass, button: nextButton, symbol: "chevron.right", action: #selector(nextTapped))
         view.addSubview(previousGlass)
         view.addSubview(nextGlass)
+
+        configureBottomCapsule()
+        configureDetailPopup()
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
@@ -126,6 +145,22 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         let bottomY = view.bounds.height - view.safeAreaInsets.bottom - buttonSize - 12
         previousGlass.frame = CGRect(x: 16, y: bottomY, width: buttonSize, height: buttonSize)
         nextGlass.frame = CGRect(x: view.bounds.width - buttonSize - 16, y: bottomY, width: buttonSize, height: buttonSize)
+        let capsuleWidth: CGFloat = 184
+        let capsuleHeight: CGFloat = 52
+        bottomGlass.frame = CGRect(
+            x: (view.bounds.width - capsuleWidth) / 2,
+            y: bottomY - capsuleHeight - 10,
+            width: capsuleWidth,
+            height: capsuleHeight
+        )
+        detailPopup.frame = CGRect(
+            x: 40,
+            y: view.safeAreaInsets.top + 120,
+            width: view.bounds.width - 80,
+            height: 132
+        )
+        detailDateLabel.frame = CGRect(x: 16, y: 14, width: detailPopup.bounds.width - 32, height: 22)
+        detailMetaLabel.frame = CGRect(x: 16, y: 42, width: detailPopup.bounds.width - 32, height: 72)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -185,10 +220,95 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
     @objc private func previousTapped() {
         eventChannel?.invokeMethod("previous", arguments: nil)
+        closeAndCleanup(background: false)
     }
 
     @objc private func nextTapped() {
         eventChannel?.invokeMethod("next", arguments: nil)
+        closeAndCleanup(background: false)
+    }
+
+    @objc private func favoriteTapped() {
+        eventChannel?.invokeMethod("favorite", arguments: nil)
+    }
+
+    @objc private func deleteTapped() {
+        eventChannel?.invokeMethod("delete", arguments: nil)
+        closeAndCleanup(background: false)
+    }
+
+    @objc private func detailTapped() {
+        let hidden = detailPopup.alpha > 0.5
+        UIView.animate(withDuration: 0.18) {
+            self.detailPopup.alpha = hidden ? 0 : 1
+        }
+    }
+
+    private func configureBottomCapsule() {
+        bottomGlass.layer.cornerRadius = 26
+        bottomGlass.layer.cornerCurve = .continuous
+        bottomGlass.clipsToBounds = true
+        bottomGlass.layer.borderWidth = 0.6
+        bottomGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        bottomGlass.alpha = 0
+        bottomGlass.isUserInteractionEnabled = true
+        configureCapsuleButton(favoriteButton, symbol: "heart", action: #selector(favoriteTapped))
+        configureCapsuleButton(deleteButton, symbol: "trash", action: #selector(deleteTapped))
+        configureCapsuleButton(detailButton, symbol: "info.circle", action: #selector(detailTapped))
+        let content = bottomGlass.contentView
+        favoriteButton.frame = CGRect(x: 10, y: 6, width: 44, height: 40)
+        detailButton.frame = CGRect(x: (content.bounds.width - 44) / 2, y: 6, width: 44, height: 40)
+        deleteButton.frame = CGRect(x: content.bounds.width - 54, y: 6, width: 44, height: 40)
+        content.addSubview(favoriteButton)
+        content.addSubview(detailButton)
+        content.addSubview(deleteButton)
+        view.addSubview(bottomGlass)
+    }
+
+    private func configureCapsuleButton(_ button: UIButton, symbol: String, action: Selector) {
+        button.tintColor = .white
+        button.setImage(
+            UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)),
+            for: .normal
+        )
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+    }
+
+    private func configureDetailPopup() {
+        detailPopup.layer.cornerRadius = 22
+        detailPopup.layer.cornerCurve = .continuous
+        detailPopup.clipsToBounds = true
+        detailPopup.layer.borderWidth = 0.6
+        detailPopup.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        detailPopup.alpha = 0
+        detailPopup.isUserInteractionEnabled = true
+        detailDateLabel.textColor = .white
+        detailDateLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        detailMetaLabel.textColor = UIColor.white.withAlphaComponent(0.85)
+        detailMetaLabel.font = .systemFont(ofSize: 13)
+        detailMetaLabel.numberOfLines = 0
+        detailPopup.contentView.addSubview(detailDateLabel)
+        detailPopup.contentView.addSubview(detailMetaLabel)
+        view.addSubview(detailPopup)
+    }
+
+    @objc private func pressDown(_ sender: UIButton) {
+        UIView.animate(withDuration: 0.12) {
+            sender.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+        }
+    }
+
+    @objc private func pressUp(_ sender: UIButton) {
+        UIView.animate(
+            withDuration: 0.28,
+            delay: 0,
+            usingSpringWithDamping: 0.6,
+            initialSpringVelocity: 0.4,
+            options: [],
+            animations: { sender.transform = .identity }
+        )
     }
 
     private func configureGlassButton(_ glass: UIVisualEffectView, button: UIButton, symbol: String, action: Selector) {
@@ -206,6 +326,8 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         button.frame = glass.bounds
         button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         button.addTarget(self, action: action, for: .touchUpInside)
+        button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         glass.contentView.addSubview(button)
     }
 
