@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import Flutter
 import UIKit
 
 final class VaultVideoViewerController: UIViewController {
@@ -14,6 +15,9 @@ final class VaultVideoViewerController: UIViewController {
     private let controls = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
+    private let favoriteButton = UIButton(type: .system)
+    private let eventChannel: FlutterMethodChannel?
+    private var isFavorite: Bool
     private let currentLabel = UILabel()
     private let durationLabel = UILabel()
     private let scrubber = VaultVideoScrubber()
@@ -43,10 +47,20 @@ final class VaultVideoViewerController: UIViewController {
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: ((Bool) -> Void)? = nil) {
+    init(
+        fileURL: URL,
+        metadata: VaultViewerMetadata,
+        onClose: ((Bool) -> Void)? = nil,
+        eventMessenger: FlutterBinaryMessenger? = nil,
+        isFavorite: Bool = false
+    ) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
+        self.isFavorite = isFavorite
+        self.eventChannel = eventMessenger.map {
+            FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
+        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -95,6 +109,11 @@ final class VaultVideoViewerController: UIViewController {
         speedButton.menu = speedMenu()
         speedButton.showsMenuAsPrimaryAction = true
         speedButton.accessibilityLabel = "播放速度"
+        favoriteButton.tintColor = .white
+        favoriteButton.addTarget(self, action: #selector(favoriteTapped), for: .touchUpInside)
+        favoriteButton.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        favoriteButton.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        updateFavoriteButton()
         currentLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         durationLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         for label in [currentLabel, durationLabel] {
@@ -104,6 +123,7 @@ final class VaultVideoViewerController: UIViewController {
         currentLabel.text = "0:00"
         durationLabel.text = "0:00"
         controls.contentView.addSubview(playButton)
+        controls.contentView.addSubview(favoriteButton)
         controls.contentView.addSubview(speedButton)
         controls.contentView.addSubview(currentLabel)
         controls.contentView.addSubview(scrubber)
@@ -214,13 +234,14 @@ final class VaultVideoViewerController: UIViewController {
         let contentWidth = width - 24
         let contentHeight = controlsHeight
         playButton.frame = CGRect(x: 8, y: (contentHeight - 40) / 2, width: 40, height: 40)
-        speedButton.frame = CGRect(x: 54, y: (contentHeight - 36) / 2, width: 46, height: 36)
-        currentLabel.frame = CGRect(x: 106, y: 0, width: 44, height: contentHeight)
+        favoriteButton.frame = CGRect(x: 48, y: (contentHeight - 36) / 2, width: 36, height: 36)
+        speedButton.frame = CGRect(x: 84, y: (contentHeight - 36) / 2, width: 46, height: 36)
+        currentLabel.frame = CGRect(x: 134, y: 0, width: 44, height: contentHeight)
         durationLabel.frame = CGRect(x: contentWidth - 52, y: 0, width: 44, height: contentHeight)
         scrubber.frame = CGRect(
-            x: 154,
+            x: 180,
             y: (contentHeight - 44) / 2,
-            width: max(40, contentWidth - 154 - 58),
+            width: max(40, contentWidth - 180 - 58),
             height: 44
         )
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
@@ -483,6 +504,36 @@ final class VaultVideoViewerController: UIViewController {
     }
 
     @objc private func closeTapped() { closeAndCleanup(background: false) }
+
+    @objc private func favoriteTapped() {
+        eventChannel?.invokeMethod("favorite", arguments: nil)
+        isFavorite.toggle()
+        updateFavoriteButton()
+    }
+
+    private func updateFavoriteButton() {
+        favoriteButton.setImage(
+            UIImage(systemName: isFavorite ? "star.fill" : "star", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)),
+            for: .normal
+        )
+    }
+
+    @objc private func pressDown(_ sender: UIButton) {
+        UIView.animate(withDuration: 0.12) {
+            sender.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+        }
+    }
+
+    @objc private func pressUp(_ sender: UIButton) {
+        UIView.animate(
+            withDuration: 0.28,
+            delay: 0,
+            usingSpringWithDamping: 0.6,
+            initialSpringVelocity: 0.4,
+            options: [],
+            animations: { sender.transform = .identity }
+        )
+    }
 
     func closeAndCleanup(background: Bool) {
         if cleaned { return }

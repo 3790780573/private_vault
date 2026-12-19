@@ -103,7 +103,13 @@ final class VaultDataChannel {
         let isFavorite = (args["isFavorite"] as? NSNumber)?.boolValue ?? false
         let viewer: UIViewController
         if category == "video" {
-            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) }, eventMessenger: messenger)
+            viewer = VaultVideoViewerController(
+                fileURL: temporary,
+                metadata: metadata,
+                onClose: { background in result(background) },
+                eventMessenger: messenger,
+                isFavorite: isFavorite
+            )
         } else if category == "photo" {
             viewer = VaultImageViewerController(
                 fileURL: temporary,
