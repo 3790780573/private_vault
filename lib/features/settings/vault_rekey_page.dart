@@ -17,6 +17,8 @@ enum _RekeyStep { proof, newMaster, newUnlock, oldTrash, newTrash }
 class VaultRekeyPage extends StatefulWidget {
   const VaultRekeyPage({super.key, this.controller, this.bridge});
 
+  static int activeCount = 0;
+
   final LibraryController? controller;
   final VaultRekeyBridge? bridge;
 
@@ -46,6 +48,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   @override
   void initState() {
     super.initState();
+    VaultRekeyPage.activeCount += 1;
     _bridge = widget.bridge ?? VaultRekeyBridge();
     if (widget.controller == null) _proof = 'recovery';
   }
@@ -53,6 +56,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
   @override
   void dispose() {
     _advance?.cancel();
+    if (VaultRekeyPage.activeCount > 0) VaultRekeyPage.activeCount -= 1;
     final plan = _plan;
     if (plan != null) _bridge.discard(plan.planId).ignore();
     _current.dispose();
@@ -101,20 +105,29 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     });
   }
 
-  void _previous() {
-    if (_busy) return;
-    final previous = switch (_step) {
-      _RekeyStep.proof => _RekeyStep.proof,
-      _RekeyStep.newMaster => _RekeyStep.proof,
-      _RekeyStep.newUnlock => _RekeyStep.newMaster,
-      _RekeyStep.oldTrash => _RekeyStep.newUnlock,
-      _RekeyStep.newTrash => _RekeyStep.oldTrash,
-    };
-    if (previous == _step) return;
-    if (_step == _RekeyStep.newUnlock) _oldTrash.clear();
-    if (_step == _RekeyStep.oldTrash) _newTrash.clear();
-    if (_step == _RekeyStep.newTrash) _newTrash.clear();
-    _go(previous);
+  void _restartNewCredentials(_RekeyStep step, String message) {
+    _advance?.cancel();
+    FocusScope.of(context).unfocus();
+    switch (step) {
+      case _RekeyStep.newMaster:
+        _newMaster.clear();
+        _newUnlock.clear();
+        _oldTrash.clear();
+        _newTrash.clear();
+      case _RekeyStep.newUnlock:
+        _newUnlock.clear();
+        _oldTrash.clear();
+        _newTrash.clear();
+      case _RekeyStep.newTrash:
+        _newTrash.clear();
+      default:
+        break;
+    }
+    setState(() {
+      _step = step;
+      _localError = message;
+      _error = null;
+    });
   }
 
   void _switchProof(String proof) {
@@ -148,7 +161,13 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
         _go(_RekeyStep.newMaster);
       } catch (error) {
         if (!mounted) return;
-        setState(() { _busy = false; _error = _message(error); });
+        final code = error is VaultBridgeException ? error.code : '';
+        setState(() {
+          _busy = false;
+          _error = _message(error);
+          if (code == 'invalid_recovery_key') _current.clear();
+          if (code == 'invalid_master_password') _recoveryMaster.clear();
+        });
       }
       return;
     }
@@ -163,6 +182,11 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     if (_busy) return;
     if (_newMaster.text.trim().length < 8) {
       setState(() => _localError = '新主密码至少八个字符');
+      return;
+    }
+    final oldMaster = _proof == 'master' ? _current.text.trim() : _recoveryMaster.text;
+    if (oldMaster.isNotEmpty && _newMaster.text == oldMaster) {
+      _restartNewCredentials(_RekeyStep.newMaster, '新主密码不能与当前主密码相同');
       return;
     }
     _go(_RekeyStep.newUnlock);
@@ -225,6 +249,7 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
     final oldTrash = _oldTrash.text;
     final newTrash = _newTrash.text;
     String? error;
+    _RekeyStep? retryStep;
     if (currentSecret.isEmpty) {
       error = _proof == 'master' ? '请输入当前主密码' : '请输入当前恢复密钥';
     } else if (newMaster.trim().length < 8) {
@@ -233,19 +258,25 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
       error = '新解锁密码必须是六位数字';
     } else if (!_isPin(oldTrash) || !_isPin(newTrash)) {
       error = '旧回收站密码和新回收站密码都必须是六位数字';
-    } else if (_proof == 'master' && newMaster == currentSecret) {
+    } else if (newMaster == (_proof == 'master' ? currentSecret : _recoveryMaster.text)) {
       error = '新主密码不能与当前主密码相同';
+      retryStep = _RekeyStep.newMaster;
     } else if (newMaster == newUnlock || newMaster == newTrash) {
       error = '主密码不能与解锁密码或回收站密码相同';
+      retryStep = _RekeyStep.newMaster;
     } else if (newUnlock == newTrash) {
       error = '解锁密码和回收站密码不能相同';
-    } else if (newUnlock == oldTrash) {
-      error = '新解锁密码不能与当前回收站密码相同';
-    } else if (newTrash == _current.text.trim() && _proof == 'master') {
-      error = '回收站密码不能与当前主密码相同';
+      retryStep = _RekeyStep.newTrash;
+    } else if (newTrash == oldTrash) {
+      error = '新回收站密码不能与当前回收站密码相同';
+      retryStep = _RekeyStep.newTrash;
     }
     if (error != null) {
-      setState(() => _localError = error);
+      if (retryStep != null) {
+        _restartNewCredentials(retryStep, error);
+      } else {
+        setState(() => _localError = error);
+      }
       return;
     }
     FocusScope.of(context).unfocus();
@@ -262,7 +293,20 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
       );
       if (mounted) setState(() => _plan = plan);
     } catch (error) {
-      if (mounted) setState(() => _error = _message(error));
+      if (!mounted) return;
+      final code = error is VaultBridgeException ? error.code : '';
+      if (code == 'password_reused') {
+        _restartNewCredentials(_RekeyStep.newUnlock, '新解锁密码不能与当前解锁密码相同');
+      } else if (code == 'invalid_credential' || code == 'locked') {
+        setState(() {
+          _step = _RekeyStep.proof;
+          _current.clear();
+          _recoveryMaster.clear();
+          _error = _message(error);
+        });
+      } else {
+        setState(() => _error = _message(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -337,7 +381,12 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
         _reloadFailed = reloadFailed;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _message(error));
+      if (!mounted) return;
+      final code = error is VaultBridgeException ? error.code : '';
+      setState(() {
+        _error = _message(error);
+        if (code == 'recovery_key_mismatch') _recoveryConfirm.clear();
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -426,8 +475,6 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
           VaultNumericPad(onDigit: _append, onBackspace: _backspace, enabled: !_busy),
         ]),
       ),
-      const SizedBox(height: 10),
-      VaultGlassButton(label: '上一步', onPressed: _busy ? null : _previous, expanded: true),
     ]);
   }
 
@@ -574,8 +621,6 @@ class _VaultRekeyPageState extends State<VaultRekeyPage> {
           _errorText(context),
           const SizedBox(height: 16),
           VaultGlassButton(label: '继续', onPressed: _busy ? null : _continueNewMaster, expanded: true),
-          const SizedBox(height: 10),
-          VaultGlassButton(label: '上一步', onPressed: _busy ? null : _previous, expanded: true),
         ]),
       _RekeyStep.newUnlock || _RekeyStep.oldTrash || _RekeyStep.newTrash => _pinPane(),
     };

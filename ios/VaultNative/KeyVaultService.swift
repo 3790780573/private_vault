@@ -515,7 +515,7 @@ final class KeyVaultService {
         if unlockSecretMatches(newUnlockSecret, bootstrap: existing) {
             throw KeyVaultError.passwordReused
         }
-        if unlockSecretMatches(newTrashPIN, bootstrap: existing) {
+        if trashPINMatches(newTrashPIN, bootstrap: existing) {
             throw KeyVaultError.passwordReused
         }
     }
@@ -559,6 +559,31 @@ final class KeyVaultService {
                     vaultId: bootstrap.vaultId,
                     keyEpoch: bootstrap.keyEpoch,
                     extra: bootstrap.unlock.kdf.canonicalDigest()
+                )
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func trashPINMatches(_ pin: String, bootstrap: VaultBootstrap) -> Bool {
+        guard let pinData = Self.sixDigitData(pin) else { return false }
+        do {
+            let deviceFactor = try VaultDeviceFactorStore.loadOrCreate()
+            let kek = try VaultKDF.deriveDeviceBoundKEK(
+                secret: pinData,
+                parameters: bootstrap.trash.kdf,
+                deviceFactor: deviceFactor
+            )
+            _ = try VaultKeyEnvelope.unwrapKey(
+                bootstrap.trash.wrappedTrashIndex,
+                using: kek,
+                aad: try VaultAAD.wrap(
+                    role: .trashToTrashIndex,
+                    vaultId: bootstrap.vaultId,
+                    keyEpoch: bootstrap.keyEpoch,
+                    extra: bootstrap.trash.kdf.canonicalDigest()
                 )
             )
             return true
