@@ -279,8 +279,10 @@ class _TrashPageState extends State<TrashPage> {
                               final item = entry.item;
                               final selected = _selected.contains(item.id);
                               final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
-                              return ListTile(
-                                onLongPress: () => _openMenu(item),
+                              return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onLongPressStart: (details) => _openMenu(item, position: details.globalPosition),
+                                child: ListTile(
                                 onTap: _selecting ? () => _toggleSelection(item.id) : () => _openViewer(item),
                                 leading: SizedBox(
                                   width: 68,
@@ -306,6 +308,7 @@ class _TrashPageState extends State<TrashPage> {
                                   VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
                                   IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
                                 ]),
+                              ),
                               );
                             },
                           );
