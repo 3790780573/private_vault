@@ -304,8 +304,10 @@ class _LibraryPageState extends State<LibraryPage> {
           : controller.visibleItems;
       final theme = Theme.of(context);
       final scheme = theme.colorScheme;
-      int countFor(MediaCategory category) =>
-          controller.library.items.where((item) => item.category == category).length;
+      final favoriteCount = controller.library.items.where((item) => item.isFavorite).length;
+      int countFor(MediaCategory category) => controller.library.items
+          .where((item) => item.category == category && (!widget.favoritesOnly || item.isFavorite))
+          .length;
       String folderLabel(String name, String? folderId) {
         final count = folderId == null
             ? countFor(controller.category)
@@ -325,7 +327,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: Row(children: [
                   if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_selecting ? '已选择 ${_selected.length} 项' : (widget.favoritesOnly ? '收藏' : '相匣'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(_selecting ? '已选择 ${_selected.length} 项' : (widget.favoritesOnly ? '收藏 $favoriteCount' : '相匣'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,
@@ -342,7 +344,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   if (_selecting) ...[
                     IconButton(tooltip: '全选', onPressed: _selectAll, icon: const Icon(Icons.select_all_rounded)),
                     IconButton(tooltip: '移到回收站', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
-                  ] else if (!widget.favoritesOnly)
+                  ] else if (widget.favoritesOnly)
+                    IconButton(tooltip: '返回', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.chevron_left_rounded))
+                  else
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(tooltip: '收藏', onPressed: () => _openFavorites(context), icon: const Icon(Icons.favorite_border_rounded)),
                       IconButton(tooltip: '管理文件夹', onPressed: () => _openFolders(context), icon: const Icon(Icons.folder_outlined)),

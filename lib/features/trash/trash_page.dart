@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/vault_blob_bridge.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_data_bridge.dart';
@@ -6,12 +7,9 @@ import '../../core/vault_preferences_store.dart';
 import '../../domain/vault_models.dart';
 import '../../ui/widgets/vault_glass_surface.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
-import '../../ui/widgets/vault_motion.dart';
 import '../library/library_controller.dart';
 import '../library/vault_thumbnail_image.dart';
 import 'trash_pin_gate.dart';
-
-enum _TrashMenuAction { restore, purge, select }
 
 class TrashPage extends StatefulWidget {
   const TrashPage({super.key, required this.bridge, required this.controller});
@@ -79,47 +77,32 @@ class _TrashPageState extends State<TrashPage> {
       if (!_selected.add(id)) _selected.remove(id);
     });
   }
-  Future<void> _openMenu(VaultItemRecord item) async {
-    final action = await showVaultMenu<_TrashMenuAction>(
-      context: context,
-      builder: (sheetContext) {
-        Widget row(IconData icon, String label, _TrashMenuAction value, {bool destructive = false}) {
-          return ListTile(
-            leading: Icon(icon, color: destructive ? Colors.red : null),
-            title: Text(label, style: destructive ? const TextStyle(color: Colors.red) : null),
-            onTap: () => Navigator.pop(sheetContext, value),
-          );
-        }
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: VaultGlassSurface(
-              kind: 'card',
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                row(Icons.restore_rounded, '恢复', _TrashMenuAction.restore),
-                row(Icons.delete_forever_outlined, '永久删除', _TrashMenuAction.purge, destructive: true),
-                row(Icons.checklist_rounded, '选择多项', _TrashMenuAction.select),
-                const Divider(height: 1),
-                ListTile(
-                  title: const Text('取消', textAlign: TextAlign.center),
-                  onTap: () => Navigator.pop(sheetContext),
-                ),
-              ]),
-            ),
-          ),
-        );
+  Future<void> _openMenu(VaultItemRecord item, {Offset? position}) async {
+    final size = MediaQuery.sizeOf(context);
+    final pos = position ?? Offset(size.width / 2, size.height / 2);
+    final action = await const MethodChannel('private_vault/context_menu').invokeMethod<String>(
+      'show',
+      {
+        'x': pos.dx,
+        'y': pos.dy,
+        'items': [
+          {'id': 'view', 'label': '查看'},
+          {'id': 'detail', 'label': '详情'},
+          {'id': 'restore', 'label': '恢复'},
+          {'id': 'purge', 'label': '永久删除', 'destructive': true},
+        ],
       },
     );
     if (!mounted || action == null) return;
     switch (action) {
-      case _TrashMenuAction.restore:
+      case 'view':
+        await _openViewer(item);
+      case 'detail':
+        _toast('${item.displayName} · ${item.sizeBytes} 字节');
+      case 'restore':
         _restore(item.id);
-      case _TrashMenuAction.purge:
+      case 'purge':
         await _purge(item);
-      case _TrashMenuAction.select:
-        setState(() => _selected.add(item.id));
     }
   }
   Future<void> _restoreSelected() async {
@@ -282,7 +265,7 @@ class _TrashPageState extends State<TrashPage> {
                                   selecting: _selecting,
                                   selected: _selected.contains(entry.item.id),
                                   onTap: () => _selecting ? _toggleSelection(entry.item.id) : _openViewer(entry.item),
-                                  onLongPress: () => _openMenu(entry.item),
+                                  onLongPressAt: (position) => _openMenu(entry.item, position: position),
                                 );
                               },
                             );
@@ -344,7 +327,7 @@ class _TrashGridTile extends StatelessWidget {
     required this.selecting,
     required this.selected,
     required this.onTap,
-    required this.onLongPress,
+    required this.onLongPressAt,
   });
 
   final VaultItemRecord item;
@@ -352,7 +335,7 @@ class _TrashGridTile extends StatelessWidget {
   final bool selecting;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final void Function(Offset)? onLongPressAt;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +348,7 @@ class _TrashGridTile extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          onLongPress: onLongPress,
+          onLongPressStart: onLongPressAt == null ? null : (details) => onLongPressAt!(details.globalPosition),
           child: Stack(fit: StackFit.expand, children: [
             VaultThumbnailImage(item: item),
             if (selected) const ColoredBox(color: Color(0x33000000)),
