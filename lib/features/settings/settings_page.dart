@@ -150,13 +150,6 @@ class _SettingsPageState extends State<SettingsPage> {
     await _saveSettings(_settings.copyWith(libraryLayout: selected));
   }
 
-  VaultItemRecord _withoutThumbnail(VaultItemRecord item) => VaultItemRecord(
-    id: item.id, category: item.category, folderId: item.folderId,
-    displayName: item.displayName, uti: item.uti, sizeBytes: item.sizeBytes,
-    plaintextSha256Hex: item.plaintextSha256Hex, blobId: item.blobId,
-    thumbnailBlobId: null, keyEpoch: item.keyEpoch, importedAtUtcMs: item.importedAtUtcMs,
-  );
-
   Future<void> _showAbout() async {
     await Navigator.of(context).push<void>(
       VaultSpringPageRoute(
