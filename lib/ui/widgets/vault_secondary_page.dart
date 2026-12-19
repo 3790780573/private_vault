@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'vault_glass_surface.dart';
 
 class VaultSecondaryPage extends StatelessWidget {
@@ -8,18 +9,10 @@ class VaultSecondaryPage extends StatelessWidget {
   final Widget child;
 
   Widget _roundButton(BuildContext context, IconData icon, String tooltip, VoidCallback onTap) {
-    return VaultGlassSurface(
-      kind: 'circle',
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: IconButton(
-          tooltip: tooltip,
-          padding: EdgeInsets.zero,
-          onPressed: onTap,
-          icon: Icon(icon, size: 22),
-        ),
-      ),
+    return _QPressCircle(
+      icon: icon,
+      tooltip: tooltip,
+      onTap: onTap,
     );
   }
 
@@ -46,6 +39,69 @@ class VaultSecondaryPage extends StatelessWidget {
           ),
           Expanded(child: child),
         ]),
+      ),
+    );
+  }
+}
+
+class _QPressCircle extends StatefulWidget {
+  const _QPressCircle({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  State<_QPressCircle> createState() => _QPressCircleState();
+}
+
+class _QPressCircleState extends State<_QPressCircle> with SingleTickerProviderStateMixin {
+  late final AnimationController _scale = AnimationController.unbounded(vsync: this, value: 1);
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 220),
+    bounce: 0.18,
+  );
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _down() => _scale.value = 0.92;
+  void _up() {
+    _scale.animateWith(SpringSimulation(
+      _spring,
+      _scale.value,
+      1.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _scale,
+      builder: (context, child) => Transform.scale(scale: _scale.value, child: child),
+      child: VaultGlassSurface(
+        kind: 'circle',
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Listener(
+            onPointerDown: (_) => _down(),
+            onPointerUp: (_) => _up(),
+            onPointerCancel: (_) => _up(),
+            child: IconButton(
+              tooltip: widget.tooltip,
+              padding: EdgeInsets.zero,
+              onPressed: widget.onTap,
+              icon: Icon(widget.icon, size: 22),
+            ),
+          ),
+        ),
       ),
     );
   }

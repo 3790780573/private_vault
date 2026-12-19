@@ -293,7 +293,7 @@ class _SettingsPageState extends State<SettingsPage> {
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
               Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
-            rows[i],
+            VaultPressScale(child: rows[i]),
           ],
         ]),
       );

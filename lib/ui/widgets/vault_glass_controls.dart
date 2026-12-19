@@ -267,3 +267,54 @@ class _VaultGlassSegmentState extends State<VaultGlassSegment> {
     );
   }
 }
+
+/// Spring press feedback wrapper for controls that sit on native glass.
+class VaultPressScale extends StatefulWidget {
+  const VaultPressScale({super.key, required this.child, this.scale = 0.985});
+
+  final Widget child;
+  final double scale;
+
+  @override
+  State<VaultPressScale> createState() => _VaultPressScaleState();
+}
+
+class _VaultPressScaleState extends State<VaultPressScale> with SingleTickerProviderStateMixin {
+  late final AnimationController _scale = AnimationController.unbounded(vsync: this, value: 1);
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 220),
+    bounce: 0.18,
+  );
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _down() => _scale.value = widget.scale;
+  void _up() {
+    _scale.animateWith(SpringSimulation(
+      _spring,
+      _scale.value,
+      1.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _down(),
+      onPointerUp: (_) => _up(),
+      onPointerCancel: (_) => _up(),
+      child: AnimatedBuilder(
+        animation: _scale,
+        builder: (context, child) => Transform.scale(scale: _scale.value, child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}

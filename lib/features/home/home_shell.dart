@@ -185,11 +185,18 @@ class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProvide
     vsync: this,
     value: widget.selected ? 1 : 0,
   );
+  late final AnimationController _press = AnimationController.unbounded(vsync: this, value: 1);
 
   static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 320),
     bounce: 0.16,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _press.value = 1;
+  }
 
   @override
   void didUpdateWidget(covariant _SpringTabItem oldWidget) {
@@ -208,7 +215,20 @@ class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProvide
   @override
   void dispose() {
     _selection.dispose();
+    _press.dispose();
     super.dispose();
+  }
+
+  void _down() => _press.value = 0.94;
+  void _up() {
+    _press.animateWith(SpringSimulation(
+      _spring,
+      _press.value,
+      1.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
   }
 
   @override
@@ -222,26 +242,33 @@ class _SpringTabItemState extends State<_SpringTabItem> with SingleTickerProvide
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
+          onTapDown: (_) => _down(),
+          onTapUp: (_) => _up(),
+          onTapCancel: _up,
           child: AnimatedBuilder(
-            animation: _selection,
-            builder: (context, _) {
-              final t = _selection.value.clamp(0.0, 1.0);
-              final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
-              return Container(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Transform.scale(
-                    scale: 1.0 + 0.04 * t,
-                    child: Icon(t > 0.5 ? widget.selectedIcon : widget.icon, size: 23, color: color),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.label,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.lerp(FontWeight.w400, FontWeight.w600, t), color: color),
-                  ),
-                ]),
-              );
-            },
+            animation: _press,
+            builder: (context, child) => Transform.scale(scale: _press.value, child: child),
+            child: AnimatedBuilder(
+              animation: _selection,
+              builder: (context, _) {
+                final t = _selection.value.clamp(0.0, 1.0);
+                final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
+                return Container(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Transform.scale(
+                      scale: 1.0 + 0.04 * t,
+                      child: Icon(t > 0.5 ? widget.selectedIcon : widget.icon, size: 23, color: color),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.label,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.lerp(FontWeight.w400, FontWeight.w600, t), color: color),
+                    ),
+                  ]),
+                );
+              },
+            ),
           ),
         ),
       ),
