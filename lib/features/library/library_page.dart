@@ -316,6 +316,12 @@ class _LibraryPageState extends State<LibraryPage> {
                   .length;
         return '$name $count';
       }
+      var headerTitle = widget.favoritesOnly ? '收藏 $favoriteCount' : '相匣';
+      if (!widget.favoritesOnly && controller.selectedFolderId != null) {
+        for (final folder in controller.folders) {
+          if (folder.id == controller.selectedFolderId) headerTitle = '${folder.name} ${items.length}';
+        }
+      }
       return Scaffold(
         body: SafeArea(bottom: false, child: Column(children: [
           Padding(
@@ -327,7 +333,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: Row(children: [
                   if (_selecting) IconButton(tooltip: '取消选择', onPressed: _cancelSelection, icon: const Icon(Icons.close_rounded)),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_selecting ? '已选择 ${_selected.length} 项' : (widget.favoritesOnly ? '收藏 $favoriteCount' : '相匣'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(_selecting ? '已选择 ${_selected.length} 项' : headerTitle, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     ValueListenableBuilder<VaultPreferences>(
                       valueListenable: VaultPreferencesStore.changes,

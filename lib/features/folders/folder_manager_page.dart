@@ -89,6 +89,9 @@ class FolderManagerPage extends StatelessWidget {
         builder: (context, _) {
           final folders = controller.folders;
           final maxHeight = MediaQuery.sizeOf(context).height * 0.58;
+          int countFor(FolderRecord folder) => controller.library.items
+              .where((item) => item.category == controller.category && item.folderId == folder.id)
+              .length;
           return Column(
             children: [
               if (controller.error != null)
@@ -125,7 +128,7 @@ class FolderManagerPage extends StatelessWidget {
                                   return ListTile(
                                     key: ValueKey(folder.id),
                                     leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined, size: 22),
-                                    title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    title: Text('${folder.name} (${countFor(folder)})', maxLines: 1, overflow: TextOverflow.ellipsis),
                                     subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
