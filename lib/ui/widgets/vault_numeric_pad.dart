@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'vault_glass_surface.dart';
 
@@ -98,7 +99,7 @@ class VaultNumericPad extends StatelessWidget {
   }
 }
 
-class _PadButton extends StatelessWidget {
+class _PadButton extends StatefulWidget {
   const _PadButton({
     required this.semanticsLabel,
     required this.enabled,
@@ -114,47 +115,85 @@ class _PadButton extends StatelessWidget {
   final IconData? icon;
 
   @override
+  State<_PadButton> createState() => _PadButtonState();
+}
+
+class _PadButtonState extends State<_PadButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _scale = AnimationController.unbounded(vsync: this, value: 1);
+  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 220),
+    bounce: 0.18,
+  );
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _down() => _scale.value = 0.94;
+  void _up() {
+    _scale.animateWith(SpringSimulation(
+      _spring,
+      _scale.value,
+      1.0,
+      0.0,
+      tolerance: const Tolerance(distance: 0.0005, velocity: 0.0005),
+      snapToEnd: true,
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Semantics(
       button: true,
-      enabled: enabled,
-      label: semanticsLabel,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.4,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Positioned.fill(
-              child: VaultGlassSurface(kind: 'circle', child: SizedBox.expand()),
-            ),
-            Material(
-              color: Colors.transparent,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: enabled
-                    ? () {
-                        HapticFeedback.selectionClick();
-                        onTap();
-                      }
-                    : null,
-                child: Center(
-                  child: icon != null
-                      ? Icon(icon, size: 25, color: scheme.onSurface)
-                      : Text(
-                          label!,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+      enabled: widget.enabled,
+      label: widget.semanticsLabel,
+      child: AnimatedBuilder(
+        animation: _scale,
+        builder: (context, child) => Transform.scale(scale: _scale.value, child: child),
+        child: Opacity(
+          opacity: widget.enabled ? 1 : 0.4,
+          child: Listener(
+            onPointerDown: widget.enabled ? (_) => _down() : null,
+            onPointerUp: widget.enabled ? (_) => _up() : null,
+            onPointerCancel: widget.enabled ? (_) => _up() : null,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Positioned.fill(
+                  child: VaultGlassSurface(kind: 'circle', child: SizedBox.expand()),
                 ),
-              ),
+                Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.enabled
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            widget.onTap();
+                          }
+                        : null,
+                    child: Center(
+                      child: widget.icon != null
+                          ? Icon(widget.icon, size: 25, color: scheme.onSurface)
+                          : Text(
+                              widget.label!,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
