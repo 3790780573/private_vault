@@ -217,6 +217,7 @@ class VaultItemRecord {
     required this.thumbnailBlobId,
     required this.keyEpoch,
     required this.importedAtUtcMs,
+    this.isFavorite = false,
   }) : assert(id.isNotEmpty),
        assert(folderId.isNotEmpty),
        assert(displayName.trim().isNotEmpty),
@@ -238,6 +239,7 @@ class VaultItemRecord {
   final String? thumbnailBlobId;
   final int keyEpoch;
   final int importedAtUtcMs;
+  final bool isFavorite;
 
   VaultItemRecord withFolderId(String newFolderId) {
     return VaultItemRecord(
@@ -252,6 +254,24 @@ class VaultItemRecord {
       thumbnailBlobId: thumbnailBlobId,
       keyEpoch: keyEpoch,
       importedAtUtcMs: importedAtUtcMs,
+      isFavorite: isFavorite,
+    );
+  }
+
+  VaultItemRecord withFavorite(bool favorite) {
+    return VaultItemRecord(
+      id: id,
+      category: category,
+      folderId: folderId,
+      displayName: displayName,
+      uti: uti,
+      sizeBytes: sizeBytes,
+      plaintextSha256Hex: plaintextSha256Hex,
+      blobId: blobId,
+      thumbnailBlobId: thumbnailBlobId,
+      keyEpoch: keyEpoch,
+      importedAtUtcMs: importedAtUtcMs,
+      isFavorite: favorite,
     );
   }
 
@@ -267,6 +287,7 @@ class VaultItemRecord {
     'thumbnail_blob_id': thumbnailBlobId,
     'key_epoch': keyEpoch,
     'imported_at_ms': importedAtUtcMs,
+    'is_favorite': isFavorite,
   };
 
   factory VaultItemRecord.fromJson(Map<String, Object?> json) {
@@ -286,6 +307,7 @@ class VaultItemRecord {
       thumbnailBlobId: thumbnailBlobId,
       keyEpoch: _positiveInt(json, 'key_epoch'),
       importedAtUtcMs: _nonNegativeInt(json, 'imported_at_ms'),
+      isFavorite: json['is_favorite'] == true,
     );
   }
 }
