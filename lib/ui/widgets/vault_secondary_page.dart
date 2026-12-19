@@ -41,7 +41,7 @@ class VaultSecondaryPage extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-              _roundButton(context, Icons.close_rounded, '关闭', () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 44),
             ]),
           ),
           Expanded(child: child),
