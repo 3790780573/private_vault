@@ -214,14 +214,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.0.6'),
+                  _aboutRow(aboutContext, '版本', '2.1.7'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
               ),
               const SizedBox(height: 18),
               Text(
-                '本地加密的私密相册与文件保险库。照片、视频和文件先加密，再写入相匣。',
+                '本地加密的私密相册与文件保险库。照片、视频和文件先加密，再写入相匣。\n不联网、不上传，所有数据仅保存在本机沙盒中。',
                 textAlign: TextAlign.center,
                 style: Theme.of(aboutContext).textTheme.bodyMedium?.copyWith(color: Theme.of(aboutContext).colorScheme.onSurfaceVariant, height: 1.5),
               ),

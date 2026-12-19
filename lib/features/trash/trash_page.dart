@@ -224,42 +224,70 @@ class _TrashPageState extends State<TrashPage> {
                           Text('回收站是空的', style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
                         ]),
                       )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
-                        itemCount: entries.length,
-                        separatorBuilder: (_, __) => Divider(height: 1, indent: 96, endIndent: 12, color: scheme.onSurface.withAlpha(22)),
-                        itemBuilder: (context, index) {
-                          final entry = entries[index];
-                          final item = entry.item;
-                          final selected = _selected.contains(item.id);
-                          final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
-                          return ListTile(
-                            onLongPress: () => _openMenu(item),
-                            onTap: _selecting ? () => _toggleSelection(item.id) : null,
-                            leading: SizedBox(
-                              width: 68,
-                              height: 68,
-                              child: Stack(fit: StackFit.expand, children: [
-                                ClipRRect(borderRadius: BorderRadius.circular(12), child: VaultThumbnailImage(item: item)),
-                                if (_selecting)
-                                  Align(
-                                    alignment: Alignment.topRight,
-                                    child: Container(
-                                      width: 22,
-                                      height: 22,
-                                      margin: const EdgeInsets.all(2),
-                                      decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.black38, border: Border.all(color: Colors.white, width: 1.5)),
-                                      child: selected ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
-                                    ),
-                                  ),
-                              ]),
-                            ),
-                            title: Text(_visibleName(item), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('删除于 $deleted'),
-                            trailing: _selecting ? null : Row(mainAxisSize: MainAxisSize.min, children: [
-                              VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
-                              IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
-                            ]),
+                    : ValueListenableBuilder<VaultPreferences>(
+                        valueListenable: VaultPreferencesStore.changes,
+                        builder: (context, preferences, _) {
+                          if (preferences.libraryLayout == LibraryLayout.grid) {
+                            return GridView.builder(
+                              padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
+                              itemCount: entries.length,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                mainAxisSpacing: 4,
+                                crossAxisSpacing: 4,
+                                childAspectRatio: 1,
+                              ),
+                              itemBuilder: (context, index) {
+                                final entry = entries[index];
+                                return _TrashGridTile(
+                                  item: entry.item,
+                                  label: _visibleName(entry.item),
+                                  selecting: _selecting,
+                                  selected: _selected.contains(entry.item.id),
+                                  onTap: () => _toggleSelection(entry.item.id),
+                                  onLongPress: () => _openMenu(entry.item),
+                                );
+                              },
+                            );
+                          }
+                          return ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 28),
+                            itemCount: entries.length,
+                            separatorBuilder: (_, __) => Divider(height: 1, indent: 96, endIndent: 12, color: scheme.onSurface.withAlpha(22)),
+                            itemBuilder: (context, index) {
+                              final entry = entries[index];
+                              final item = entry.item;
+                              final selected = _selected.contains(item.id);
+                              final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
+                              return ListTile(
+                                onLongPress: () => _openMenu(item),
+                                onTap: _selecting ? () => _toggleSelection(item.id) : null,
+                                leading: SizedBox(
+                                  width: 68,
+                                  height: 68,
+                                  child: Stack(fit: StackFit.expand, children: [
+                                    ClipRRect(borderRadius: BorderRadius.circular(12), child: VaultThumbnailImage(item: item)),
+                                    if (_selecting)
+                                      Align(
+                                        alignment: Alignment.topRight,
+                                        child: Container(
+                                          width: 22,
+                                          height: 22,
+                                          margin: const EdgeInsets.all(2),
+                                          decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.black38, border: Border.all(color: Colors.white, width: 1.5)),
+                                          child: selected ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
+                                        ),
+                                      ),
+                                  ]),
+                                ),
+                                title: Text(_visibleName(item), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                subtitle: Text('删除于 $deleted'),
+                                trailing: _selecting ? null : Row(mainAxisSize: MainAxisSize.min, children: [
+                                  VaultGlassButton(label: '恢复', onPressed: () => _restore(item.id)),
+                                  IconButton(tooltip: '永久删除', onPressed: () => _purge(item), icon: const Icon(Icons.delete_forever_outlined)),
+                                ]),
+                              );
+                            },
                           );
                         },
                       ),
@@ -268,6 +296,75 @@ class _TrashPageState extends State<TrashPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _TrashGridTile extends StatelessWidget {
+  const _TrashGridTile({
+    required this.item,
+    required this.label,
+    required this.selecting,
+    required this.selected,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final VaultItemRecord item;
+  final String label;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return VaultGlassSurface(
+      kind: 'card',
+      padding: const EdgeInsets.all(2),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Stack(fit: StackFit.expand, children: [
+            VaultThumbnailImage(item: item),
+            if (selected) const ColoredBox(color: Color(0x33000000)),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                color: Colors.black.withAlpha(90),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+            ),
+            if (selecting)
+              Align(
+                alignment: Alignment.topRight,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  margin: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? scheme.primary : Colors.black38,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: selected ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
+                ),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }
