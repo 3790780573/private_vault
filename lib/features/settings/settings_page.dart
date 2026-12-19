@@ -177,7 +177,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.2.7'),
+                  _aboutRow(aboutContext, '版本', '2.3.0'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
