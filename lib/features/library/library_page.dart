@@ -172,9 +172,10 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _showItemMenu(BuildContext context, VaultItemRecord item, {Offset? position}) async {
     final pos = position;
     if (pos != null) {
+      final favorite = controller.isFavorite(item.id);
       final items = <Map<String, Object?>>[
         {'id': 'view', 'label': '查看'},
-        {'id': 'favorite', 'label': '收藏'},
+        {'id': 'favorite', 'label': favorite ? '取消收藏' : '收藏'},
         {'id': 'detail', 'label': '详情'},
         {'id': 'move', 'label': '移动到文件夹'},
         {'id': 'select', 'label': '批量选择'},
@@ -189,7 +190,7 @@ class _LibraryPageState extends State<LibraryPage> {
         case 'view':
           await _open(context, item);
         case 'favorite':
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('收藏功能开发中')));
+          controller.toggleFavorite(item.id);
         case 'detail':
           await _showDetail(context, item);
         case 'move':

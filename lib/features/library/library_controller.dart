@@ -163,6 +163,16 @@ class LibraryController extends ChangeNotifier {
       }
     });
   }
+  bool toggleFavorite(String itemId) {
+    return _apply(() {
+      final index = _library.items.indexWhere((item) => item.id == itemId);
+      if (index < 0) throw FolderRuleError.itemNotFound;
+      final items = [..._library.items];
+      items[index] = items[index].withFavorite(!items[index].isFavorite);
+      _library = _library.copyWith(items: items, revision: _library.revision + 1);
+    });
+  }
+  bool isFavorite(String itemId) => _library.items.any((item) => item.id == itemId && item.isFavorite);
   bool deleteItems({required Iterable<String> itemIds, required int nowMs}) {
     final ids = itemIds.toSet();
     if (ids.isEmpty) return false;
