@@ -236,6 +236,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.14"
+  uikit_liquid_glass:
+    dependency: "direct main"
+    description:
+      name: uikit_liquid_glass
+      sha256: "72acad44c5b12b752299a9b1a410ed2a5d088d21f2e4419a83bc3acacfcfdf3e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   vector_math:
     dependency: transitive
     description:
@@ -270,4 +278,4 @@ packages:
     version: "3.2.0"
 sdks:
   dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.24.0"
+  flutter: ">=3.27.0"

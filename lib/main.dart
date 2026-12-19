@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:uikit_liquid_glass/uikit_liquid_glass.dart';
 import 'core/vault_preferences_store.dart';
 import 'core/vault_bridge.dart';
 import 'domain/vault_models.dart';
@@ -10,6 +11,7 @@ import 'features/bootstrap/vault_start_gate.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await VaultPreferencesStore().load();
+  await GlassSupport.probe();
   runApp(PrivateVaultApp(bridge: VaultBridge()));
 }
 
