@@ -46,6 +46,7 @@ final class VaultLiquidGlassView: NSObject, FlutterPlatformView {
             let controller = UIHostingController<AnyView>(
                 rootView: AnyView(VaultGlassSurface(kind: kind))
             )
+            controller.safeAreaRegions = []
             controller.view.backgroundColor = .clear
             controller.view.frame = root.bounds
             controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
