@@ -6,6 +6,7 @@ private enum VaultViewerFailure: Error { case badArguments, unsupported, noPrese
 final class VaultDataChannel {
     private static var shared: VaultDataChannel?
     private let channel: FlutterMethodChannel
+    private let messenger: FlutterBinaryMessenger
     private let root: URL
     private let store: VaultEncryptedIndexStore
     private let files: VaultFileStore
@@ -19,6 +20,7 @@ final class VaultDataChannel {
         root = base.appendingPathComponent("PrivateVault", isDirectory: true)
         store = VaultEncryptedIndexStore(root: root)
         files = VaultFileStore(root: root)
+        self.messenger = messenger
         channel = FlutterMethodChannel(name: "private_vault/data", binaryMessenger: messenger)
         channel.setMethodCallHandler { [weak self] call, result in
             self?.handle(call, result)
@@ -100,9 +102,9 @@ final class VaultDataChannel {
         )
         let viewer: UIViewController
         if category == "video" {
-            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) })
+            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) }, eventMessenger: messenger)
         } else if category == "photo" {
-            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) })
+            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) }, eventMessenger: messenger)
         } else if category == "file" {
             let type = UTType(uti)
             let kind: VaultReadOnlyDocumentKind

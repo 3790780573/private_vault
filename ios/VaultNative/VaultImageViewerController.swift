@@ -1,3 +1,4 @@
+import Flutter
 import UIKit
 
 final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
@@ -10,6 +11,11 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let navigator = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
     private let navigatorImage = UIImageView()
     private let navigatorFrame = UIView()
+    private let eventChannel: FlutterMethodChannel?
+    private let previousGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let nextGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let previousButton = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
@@ -19,10 +25,18 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: ((Bool) -> Void)? = nil) {
+    init(
+        fileURL: URL,
+        metadata: VaultViewerMetadata,
+        onClose: ((Bool) -> Void)? = nil,
+        eventMessenger: FlutterBinaryMessenger? = nil
+    ) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
+        self.eventChannel = eventMessenger.map {
+            FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
+        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -84,6 +98,11 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         navigator.contentView.addSubview(navigatorFrame)
         view.addSubview(navigator)
 
+        configureGlassButton(previousGlass, button: previousButton, symbol: "chevron.left", action: #selector(previousTapped))
+        configureGlassButton(nextGlass, button: nextButton, symbol: "chevron.right", action: #selector(nextTapped))
+        view.addSubview(previousGlass)
+        view.addSubview(nextGlass)
+
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
         scrollView.addGestureRecognizer(doubleTap)
@@ -103,6 +122,10 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         navigator.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 70, width: 128, height: 160)
         navigator.layoutIfNeeded()
         updateNavigator()
+        let buttonSize: CGFloat = 44
+        let bottomY = view.bounds.height - view.safeAreaInsets.bottom - buttonSize - 12
+        previousGlass.frame = CGRect(x: 16, y: bottomY, width: buttonSize, height: buttonSize)
+        nextGlass.frame = CGRect(x: view.bounds.width - buttonSize - 16, y: bottomY, width: buttonSize, height: buttonSize)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -159,6 +182,32 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     }
 
     @objc private func closeTapped() { closeAndCleanup(background: false) }
+
+    @objc private func previousTapped() {
+        eventChannel?.invokeMethod("previous", arguments: nil)
+    }
+
+    @objc private func nextTapped() {
+        eventChannel?.invokeMethod("next", arguments: nil)
+    }
+
+    private func configureGlassButton(_ glass: UIVisualEffectView, button: UIButton, symbol: String, action: Selector) {
+        glass.layer.cornerRadius = 22
+        glass.layer.cornerCurve = .continuous
+        glass.clipsToBounds = true
+        glass.layer.borderWidth = 0.6
+        glass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        glass.isUserInteractionEnabled = true
+        button.tintColor = .white
+        button.setImage(
+            UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)),
+            for: .normal
+        )
+        button.frame = glass.bounds
+        button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        button.addTarget(self, action: action, for: .touchUpInside)
+        glass.contentView.addSubview(button)
+    }
 
     @objc private func toggleZoom(_ gesture: UITapGestureRecognizer) {
         if scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 {

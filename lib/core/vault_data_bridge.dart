@@ -5,9 +5,27 @@ import 'vault_bridge.dart';
 
 class VaultDataBridge {
   VaultDataBridge({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('private_vault/data');
+      : _channel = channel ?? const MethodChannel('private_vault/data') {
+    _eventChannel.setMethodCallHandler(_handleEvent);
+  }
 
   final MethodChannel _channel;
+  static const _eventChannel = MethodChannel('private_vault/viewer_events');
+  static void Function()? _onPrevious;
+  static void Function()? _onNext;
+  static void Function()? _onDelete;
+
+  Future<dynamic> _handleEvent(MethodCall call) async {
+    switch (call.method) {
+      case 'previous':
+        _onPrevious?.call();
+      case 'next':
+        _onNext?.call();
+      case 'delete':
+        _onDelete?.call();
+    }
+    return null;
+  }
 
   Future<LibraryIndex?> loadLibrary() async {
     final text = await _invoke<String?>('library.load');
@@ -29,19 +47,33 @@ class VaultDataBridge {
     await _invoke<Object?>('trash.save', {'json': jsonEncode(index.toJson())});
   }
 
-  Future<bool> openViewer(VaultItemRecord item) async {
-    final value = await _invoke<Object?>('viewer.open', {
-      'itemId': item.id,
-      'blobId': item.blobId,
-      'displayName': item.displayName,
-      'uti': item.uti,
-      'sha256': item.plaintextSha256Hex,
-      'keyEpoch': item.keyEpoch,
-      'category': item.category.wire,
-      'sizeBytes': item.sizeBytes,
-      'importedAtUtcMs': item.importedAtUtcMs,
-    });
-    return value == true;
+  Future<bool> openViewer(
+    VaultItemRecord item, {
+    void Function()? onPrevious,
+    void Function()? onNext,
+    void Function()? onDelete,
+  }) async {
+    _onPrevious = onPrevious;
+    _onNext = onNext;
+    _onDelete = onDelete;
+    try {
+      final value = await _invoke<Object?>('viewer.open', {
+        'itemId': item.id,
+        'blobId': item.blobId,
+        'displayName': item.displayName,
+        'uti': item.uti,
+        'sha256': item.plaintextSha256Hex,
+        'keyEpoch': item.keyEpoch,
+        'category': item.category.wire,
+        'sizeBytes': item.sizeBytes,
+        'importedAtUtcMs': item.importedAtUtcMs,
+      });
+      return value == true;
+    } finally {
+      _onPrevious = null;
+      _onNext = null;
+      _onDelete = null;
+    }
   }
 
   Map<String, Object?> _decodeObject(String text) {
