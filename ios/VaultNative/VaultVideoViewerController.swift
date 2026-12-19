@@ -16,6 +16,16 @@ final class VaultVideoViewerController: UIViewController {
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
     private let favoriteButton = UIButton(type: .system)
+    private let deleteButton = UIButton(type: .system)
+    private let detailButton = UIButton(type: .system)
+    private let actionGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let detailPopup = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let detailDateLabel = UILabel()
+    private let detailMetaLabel = UILabel()
+    private let previousGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let nextGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let previousButton = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
     private let eventChannel: FlutterMethodChannel?
     private var isFavorite: Bool
     private let currentLabel = UILabel()
@@ -110,9 +120,11 @@ final class VaultVideoViewerController: UIViewController {
         speedButton.showsMenuAsPrimaryAction = true
         speedButton.accessibilityLabel = "播放速度"
         favoriteButton.tintColor = .white
-        favoriteButton.addTarget(self, action: #selector(favoriteTapped), for: .touchUpInside)
-        favoriteButton.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
-        favoriteButton.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        configureActionButton(favoriteButton, symbol: isFavorite ? "star.fill" : "star", action: #selector(favoriteTapped))
+        configureActionButton(deleteButton, symbol: "trash", action: #selector(deleteTapped))
+        configureActionButton(detailButton, symbol: "info.circle", action: #selector(detailTapped))
+        configureRoundButton(previousGlass, button: previousButton, symbol: "chevron.left", action: #selector(previousTapped))
+        configureRoundButton(nextGlass, button: nextButton, symbol: "chevron.right", action: #selector(nextTapped))
         updateFavoriteButton()
         currentLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         durationLabel.textColor = UIColor.white.withAlphaComponent(0.78)
@@ -123,11 +135,23 @@ final class VaultVideoViewerController: UIViewController {
         currentLabel.text = "0:00"
         durationLabel.text = "0:00"
         controls.contentView.addSubview(playButton)
-        controls.contentView.addSubview(favoriteButton)
         controls.contentView.addSubview(speedButton)
         controls.contentView.addSubview(currentLabel)
         controls.contentView.addSubview(scrubber)
         controls.contentView.addSubview(durationLabel)
+
+        actionGlass.layer.cornerRadius = 26
+        actionGlass.layer.cornerCurve = .continuous
+        actionGlass.clipsToBounds = true
+        actionGlass.layer.borderWidth = 0.6
+        actionGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        actionGlass.contentView.addSubview(favoriteButton)
+        actionGlass.contentView.addSubview(deleteButton)
+        actionGlass.contentView.addSubview(detailButton)
+        view.addSubview(actionGlass)
+        view.addSubview(previousGlass)
+        view.addSubview(nextGlass)
+        configureDetailPopup()
 
         previewContainer.backgroundColor = .clear
         previewContainer.layer.cornerRadius = 12
@@ -234,16 +258,26 @@ final class VaultVideoViewerController: UIViewController {
         let contentWidth = width - 24
         let contentHeight = controlsHeight
         playButton.frame = CGRect(x: 8, y: (contentHeight - 40) / 2, width: 40, height: 40)
-        favoriteButton.frame = CGRect(x: 48, y: (contentHeight - 36) / 2, width: 36, height: 36)
-        speedButton.frame = CGRect(x: 84, y: (contentHeight - 36) / 2, width: 46, height: 36)
-        currentLabel.frame = CGRect(x: 134, y: 0, width: 44, height: contentHeight)
+        speedButton.frame = CGRect(x: 54, y: (contentHeight - 36) / 2, width: 46, height: 36)
+        currentLabel.frame = CGRect(x: 106, y: 0, width: 44, height: contentHeight)
         durationLabel.frame = CGRect(x: contentWidth - 52, y: 0, width: 44, height: contentHeight)
         scrubber.frame = CGRect(
-            x: 180,
+            x: 154,
             y: (contentHeight - 44) / 2,
-            width: max(40, contentWidth - 180 - 58),
+            width: max(40, contentWidth - 154 - 58),
             height: 44
         )
+        let buttonSize: CGFloat = 44
+        let bottomY = controls.frame.minY - buttonSize - 12
+        previousGlass.frame = CGRect(x: 16, y: bottomY, width: buttonSize, height: buttonSize)
+        nextGlass.frame = CGRect(x: width - buttonSize - 16, y: bottomY, width: buttonSize, height: buttonSize)
+        actionGlass.frame = CGRect(x: (width - 184) / 2, y: bottomY - 64, width: 184, height: 52)
+        favoriteButton.frame = CGRect(x: 10, y: 6, width: 44, height: 40)
+        detailButton.frame = CGRect(x: 70, y: 6, width: 44, height: 40)
+        deleteButton.frame = CGRect(x: 130, y: 6, width: 44, height: 40)
+        detailPopup.frame = CGRect(x: 40, y: view.safeAreaInsets.top + 120, width: width - 80, height: 132)
+        detailDateLabel.frame = CGRect(x: 16, y: 14, width: detailPopup.bounds.width - 32, height: 22)
+        detailMetaLabel.frame = CGRect(x: 16, y: 42, width: detailPopup.bounds.width - 32, height: 72)
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
         errorLabel.frame = CGRect(x: 28, y: height / 2 - 62, width: width - 56, height: 124)
         if previewContainer.alpha > 0 {
@@ -283,6 +317,12 @@ final class VaultVideoViewerController: UIViewController {
             }
             updateDuration()
             updateBuffered()
+            if let item = player.currentItem, item.presentationSize.width > 0, item.presentationSize.height > 0 {
+                detailMetaLabel.text = metadata.infoText(
+                    width: Int(item.presentationSize.width),
+                    height: Int(item.presentationSize.height)
+                )
+            }
             if !didAutoplay {
                 didAutoplay = true
                 player.play()
@@ -509,6 +549,77 @@ final class VaultVideoViewerController: UIViewController {
         eventChannel?.invokeMethod("favorite", arguments: nil)
         isFavorite.toggle()
         updateFavoriteButton()
+    }
+
+    @objc private func deleteTapped() {
+        eventChannel?.invokeMethod("delete", arguments: nil)
+        closeAndCleanup(background: false)
+    }
+
+    @objc private func detailTapped() {
+        let hidden = detailPopup.alpha > 0.5
+        UIView.animate(withDuration: 0.18) {
+            self.detailPopup.alpha = hidden ? 0 : 1
+        }
+    }
+
+    @objc private func previousTapped() {
+        eventChannel?.invokeMethod("previous", arguments: nil)
+        closeAndCleanup(background: false)
+    }
+
+    @objc private func nextTapped() {
+        eventChannel?.invokeMethod("next", arguments: nil)
+        closeAndCleanup(background: false)
+    }
+
+    private func configureActionButton(_ button: UIButton, symbol: String, action: Selector) {
+        button.tintColor = .white
+        button.setImage(
+            UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)),
+            for: .normal
+        )
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+    }
+
+    private func configureRoundButton(_ glass: UIVisualEffectView, button: UIButton, symbol: String, action: Selector) {
+        glass.layer.cornerRadius = 22
+        glass.layer.cornerCurve = .continuous
+        glass.clipsToBounds = true
+        glass.layer.borderWidth = 0.6
+        glass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        button.tintColor = .white
+        button.setImage(
+            UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)),
+            for: .normal
+        )
+        button.frame = glass.bounds
+        button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        glass.contentView.addSubview(button)
+    }
+
+    private func configureDetailPopup() {
+        detailPopup.layer.cornerRadius = 22
+        detailPopup.layer.cornerCurve = .continuous
+        detailPopup.clipsToBounds = true
+        detailPopup.layer.borderWidth = 0.6
+        detailPopup.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        detailPopup.alpha = 0
+        detailPopup.isUserInteractionEnabled = true
+        detailDateLabel.text = metadata.dateLabel
+        detailDateLabel.textColor = .white
+        detailDateLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        detailMetaLabel.textColor = UIColor.white.withAlphaComponent(0.85)
+        detailMetaLabel.font = .systemFont(ofSize: 13)
+        detailMetaLabel.numberOfLines = 0
+        detailPopup.contentView.addSubview(detailDateLabel)
+        detailPopup.contentView.addSubview(detailMetaLabel)
+        view.addSubview(detailPopup)
     }
 
     private func updateFavoriteButton() {
