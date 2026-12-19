@@ -107,6 +107,7 @@ enum UnlockMethod {
 
 enum AppearanceMode {
   system('system'),
+  light('light'),
   dark('dark');
 
   const AppearanceMode(this.wire);

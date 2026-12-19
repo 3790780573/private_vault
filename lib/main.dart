@@ -28,6 +28,7 @@ class PrivateVaultApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         themeMode: switch (preferences.appearance) {
           AppearanceMode.system => ThemeMode.system,
+          AppearanceMode.light => ThemeMode.light,
           AppearanceMode.dark => ThemeMode.dark,
         },
         scrollBehavior: const CupertinoScrollBehavior(),

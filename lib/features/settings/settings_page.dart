@@ -111,6 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   String _appearanceLabel(AppearanceMode mode) => switch (mode) {
     AppearanceMode.system => '跟随系统',
+    AppearanceMode.light => '浅色',
     AppearanceMode.dark => '深色',
   };
 
