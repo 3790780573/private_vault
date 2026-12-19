@@ -410,7 +410,9 @@ final class VaultVideoViewerController: UIViewController {
 
     private func setPlaybackSpeed(_ speed: Float) {
         playbackSpeed = speed
-        player.defaultRate = speed
+        if #available(iOS 16.0, *) {
+            player.defaultRate = speed
+        }
         if player.timeControlStatus == .playing {
             player.rate = speed
         }
