@@ -510,7 +510,7 @@ final class VaultVideoViewerController: UIViewController {
         if navigationController?.topViewController === self {
             navigationController?.popViewController(animated: false)
         } else if presentingViewController != nil {
-            dismiss(animated: false)
+            dismiss(animated: background ? false : true)
         }
         onClose?(background)
     }
