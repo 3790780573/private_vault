@@ -15,7 +15,7 @@ private struct VaultGlassSurface: View {
         let rim = kind == "card" ? Color.white.opacity(0.14) : Color.white.opacity(0.22)
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .glassEffect(.regular, in: shape)
+            .glassEffect(.regular.interactive(), in: shape)
             .overlay(shape.stroke(rim, lineWidth: 0.8))
     }
 }
