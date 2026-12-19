@@ -198,3 +198,72 @@ class _VaultGlassSwitchState extends State<VaultGlassSwitch> {
     );
   }
 }
+
+/// Native iOS segmented control inside the existing glass capsule.
+class VaultGlassSegment extends StatefulWidget {
+  const VaultGlassSegment({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<VaultGlassSegment> createState() => _VaultGlassSegmentState();
+}
+
+class _VaultGlassSegmentState extends State<VaultGlassSegment> {
+  MethodChannel? _channel;
+
+  void _onCreated(int viewId) {
+    final channel = MethodChannel('private_vault/glass_segment/$viewId');
+    channel.setMethodCallHandler((call) async {
+      if (call.method != 'changed') return;
+      final index = call.arguments;
+      if (index is int) widget.onChanged(index);
+    });
+    _channel = channel;
+  }
+
+  @override
+  void dispose() {
+    _channel?.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Platform.isIOS) {
+      return CupertinoSlidingSegmentedControl<int>(
+        groupValue: widget.selectedIndex,
+        onValueChanged: (value) {
+          if (value != null) widget.onChanged(value);
+        },
+        children: {
+          for (var i = 0; i < widget.labels.length; i++)
+            i: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(widget.labels[i]),
+            ),
+        },
+      );
+    }
+    return SizedBox(
+      height: 34,
+      child: UiKitView(
+        key: ValueKey('glass-segment-${widget.selectedIndex}'),
+        viewType: 'private_vault/glass_segment',
+        creationParams: <String, Object?>{
+          'labels': widget.labels,
+          'selected': widget.selectedIndex,
+        },
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _onCreated,
+      ),
+    );
+  }
+}

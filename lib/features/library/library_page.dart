@@ -254,27 +254,15 @@ class _LibraryPageState extends State<LibraryPage> {
                 VaultGlassSurface(
                   kind: 'capsule',
                   padding: const EdgeInsets.all(3),
-                  child: CupertinoSlidingSegmentedControl<MediaCategory>(
-                    backgroundColor: Colors.transparent,
-                    thumbColor: scheme.onSurface.withAlpha(24),
-                    groupValue: controller.category,
-                    padding: const EdgeInsets.all(2),
-                    onValueChanged: (value) {
-                      if (value != null) controller.selectCategory(value);
-                    },
-                    children: {
-                      for (final category in MediaCategory.values)
-                        category: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            _categoryLabel(category),
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: controller.category == category ? FontWeight.w600 : FontWeight.w500,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
+                  child: VaultGlassSegment(
+                    labels: [
+                      for (final category in MediaCategory.values) _categoryLabel(category),
+                    ],
+                    selectedIndex: controller.category.index,
+                    onChanged: (index) {
+                      if (index >= 0 && index < MediaCategory.values.length) {
+                        controller.selectCategory(MediaCategory.values[index]);
+                      }
                     },
                   ),
                 ),

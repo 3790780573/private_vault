@@ -36,6 +36,10 @@ import UIKit
                 VaultGlassSwitchFactory(messenger: registrar.messenger()),
                 withId: "private_vault/glass_switch"
             )
+            registrar.register(
+                VaultGlassSegmentFactory(messenger: registrar.messenger()),
+                withId: "private_vault/glass_segment"
+            )
         }
         return super.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
