@@ -85,7 +85,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     _idleTimer = Timer(_autoLockAfter, _lockIfIdle);
   }
   void _lockIfIdle() {
-    if (VaultRekeyPage.activeCount > 0) return;
+    if (_viewerOpen || VaultRekeyPage.activeCount > 0) return;
     _lockNow();
   }
   void _onPointerEvent(PointerEvent event) {
