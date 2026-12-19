@@ -100,9 +100,9 @@ final class VaultDataChannel {
         )
         let viewer: UIViewController
         if category == "video" {
-            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { result(nil) })
+            viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) })
         } else if category == "photo" {
-            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { result(nil) })
+            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) })
         } else if category == "file" {
             let type = UTType(uti)
             let kind: VaultReadOnlyDocumentKind

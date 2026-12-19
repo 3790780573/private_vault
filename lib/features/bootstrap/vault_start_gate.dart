@@ -16,6 +16,7 @@ import '../library/import_source_sheet.dart';
 import '../library/library_page.dart';
 import '../onboarding/onboarding_page.dart';
 import '../settings/settings_page.dart';
+import '../settings/vault_rekey_page.dart';
 import '../setup/setup_page.dart';
 import '../trash/trash_page.dart';
 import '../unlock/unlock_page.dart';
@@ -72,14 +73,20 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+    if ((state == AppLifecycleState.hidden || state == AppLifecycleState.paused) &&
+        !_viewerOpen &&
+        VaultRekeyPage.activeCount == 0) {
       _lockNow();
     }
   }
   void _armIdleTimer() {
     _idleTimer?.cancel();
     if (!_unlocked || _viewerOpen) return;
-    _idleTimer = Timer(_autoLockAfter, _lockNow);
+    _idleTimer = Timer(_autoLockAfter, _lockIfIdle);
+  }
+  void _lockIfIdle() {
+    if (VaultRekeyPage.activeCount > 0) return;
+    _lockNow();
   }
   void _onPointerEvent(PointerEvent event) {
     if (event is PointerDownEvent && _unlocked) _armIdleTimer();
@@ -106,9 +113,13 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
     _idleTimer?.cancel();
     _idleTimer = null;
   }
-  void _viewerClosed() {
+  void _viewerClosed(bool background) {
     _viewerOpen = false;
-    _armIdleTimer();
+    if (background) {
+      _lockNow();
+    } else {
+      _armIdleTimer();
+    }
   }
   Future<void> _load() async {
     try {

@@ -5,7 +5,7 @@ import UIKit
 final class VaultVideoViewerController: UIViewController {
     private let fileURL: URL
     private let metadata: VaultViewerMetadata
-    private let onClose: (() -> Void)?
+    private let onClose: ((Bool) -> Void)?
     private let player = AVPlayer()
     private let playerLayer = AVPlayerLayer()
     private let tapView = UIView()
@@ -21,6 +21,7 @@ final class VaultVideoViewerController: UIViewController {
     private let previewTimeLabel = UILabel()
     private var imageGenerator: AVAssetImageGenerator?
     private var previewToken = 0
+    private var previewValue = 0.0
     private var observers: [NSObjectProtocol] = []
     private var statusObservation: NSKeyValueObservation?
     private var timeControlObservation: NSKeyValueObservation?
@@ -32,6 +33,7 @@ final class VaultVideoViewerController: UIViewController {
     private var didAutoplay = false
     private var playbackEnded = false
     private var cleaned = false
+    private var closedForBackground = false
 
     private lazy var topBar: VaultViewerTopBar = {
         let bar = VaultViewerTopBar(metadata: metadata)
@@ -39,7 +41,7 @@ final class VaultVideoViewerController: UIViewController {
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: (() -> Void)? = nil) {
+    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: ((Bool) -> Void)? = nil) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
@@ -98,16 +100,16 @@ final class VaultVideoViewerController: UIViewController {
         controls.contentView.addSubview(scrubber)
         controls.contentView.addSubview(durationLabel)
 
-        previewContainer.backgroundColor = UIColor.black.withAlphaComponent(0.86)
+        previewContainer.backgroundColor = .clear
         previewContainer.layer.cornerRadius = 12
         previewContainer.layer.cornerCurve = .continuous
-        previewContainer.layer.borderWidth = 0.6
-        previewContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        previewContainer.layer.borderWidth = 0
         previewContainer.clipsToBounds = true
         previewContainer.alpha = 0
         previewContainer.isUserInteractionEnabled = false
         previewImageView.contentMode = .scaleAspectFit
         previewImageView.backgroundColor = .black
+        previewImageView.isHidden = true
         previewTimeLabel.textColor = .white
         previewTimeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         previewTimeLabel.textAlignment = .center
@@ -119,6 +121,8 @@ final class VaultVideoViewerController: UIViewController {
             self?.isScrubbing = true
             self?.hideTimer?.invalidate()
             self?.hideTimer = nil
+            self?.previewImageView.image = nil
+            self?.previewImageView.isHidden = true
         }
         scrubber.onChanged = { [weak self] value in
             guard let self = self else { return }
@@ -136,11 +140,9 @@ final class VaultVideoViewerController: UIViewController {
 
         let item = AVPlayerItem(url: fileURL)
         player.replaceCurrentItem(with: item)
-        let generator = AVAssetImageGenerator(asset: item.asset)
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: fileURL))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 360, height: 360)
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
         imageGenerator = generator
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             DispatchQueue.main.async { self?.handleStatus(item.status) }
@@ -170,13 +172,10 @@ final class VaultVideoViewerController: UIViewController {
         }
 
         let center = NotificationCenter.default
-        for name in [
-            UIApplication.willResignActiveNotification,
-            UIApplication.didEnterBackgroundNotification,
-            UIScene.willDeactivateNotification
-        ] {
+        for name in [UIApplication.didEnterBackgroundNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.closeAndCleanup()
+                self?.closedForBackground = true
+                self?.closeAndCleanup(background: true)
             })
         }
         updatePlayButton()
@@ -217,13 +216,13 @@ final class VaultVideoViewerController: UIViewController {
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
         errorLabel.frame = CGRect(x: 28, y: height / 2 - 62, width: width - 56, height: 124)
         if previewContainer.alpha > 0 {
-            positionScrubPreview(for: Double(scrubber.value))
+            layoutScrubPreview(value: previewValue, hasImage: previewImageView.image != nil)
         }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        closeAndCleanup()
+        closeAndCleanup(background: closedForBackground)
     }
 
     deinit {
@@ -311,19 +310,33 @@ final class VaultVideoViewerController: UIViewController {
 
     private func updateScrubPreview(value: Double) {
         previewContainer.alpha = 1
-        let current = max(0, min(1, value)) * totalSeconds
+        previewValue = max(0, min(1, value))
+        let current = previewValue * totalSeconds
         previewTimeLabel.text = "\(Self.timeText(current)) / \(Self.timeText(totalSeconds))"
-        positionScrubPreview(for: value)
+        layoutScrubPreview(value: previewValue, hasImage: previewImageView.image != nil)
         requestScrubPreview(at: current)
     }
 
-    private func positionScrubPreview(for value: Double) {
+    private func layoutScrubPreview(value: Double, hasImage: Bool) {
         let previewWidth: CGFloat = 160
         let imageHeight: CGFloat = 90
         let labelHeight: CGFloat = 24
         let previewHeight = imageHeight + labelHeight
-        previewImageView.frame = CGRect(x: 0, y: 0, width: previewWidth, height: imageHeight)
-        previewTimeLabel.frame = CGRect(x: 0, y: imageHeight, width: previewWidth, height: labelHeight)
+        if hasImage {
+            previewImageView.isHidden = false
+            previewImageView.frame = CGRect(x: 0, y: 0, width: previewWidth, height: imageHeight)
+            previewTimeLabel.frame = CGRect(x: 0, y: imageHeight, width: previewWidth, height: labelHeight)
+            previewTimeLabel.backgroundColor = .clear
+            previewContainer.backgroundColor = UIColor.black.withAlphaComponent(0.88)
+            previewContainer.layer.borderWidth = 0.6
+            previewContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        } else {
+            previewImageView.isHidden = true
+            previewTimeLabel.frame = CGRect(x: 0, y: 0, width: previewWidth, height: previewHeight)
+            previewTimeLabel.backgroundColor = UIColor.black.withAlphaComponent(0.62)
+            previewContainer.backgroundColor = .clear
+            previewContainer.layer.borderWidth = 0
+        }
         let centerX = controls.frame.minX + scrubber.frame.minX + scrubber.frame.width * CGFloat(max(0, min(1, value)))
         let x = min(max(12, centerX - previewWidth / 2), view.bounds.width - 12 - previewWidth)
         let y = max(view.safeAreaInsets.top + 66, controls.frame.minY - previewHeight - 12)
@@ -341,6 +354,7 @@ final class VaultVideoViewerController: UIViewController {
             DispatchQueue.main.async {
                 guard let self = self, self.previewToken == token else { return }
                 self.previewImageView.image = UIImage(cgImage: image)
+                self.layoutScrubPreview(value: self.previewValue, hasImage: true)
             }
         }
     }
@@ -422,11 +436,9 @@ final class VaultVideoViewerController: UIViewController {
         revealControls()
     }
 
-    @objc private func closeTapped() {
-        closeAndCleanup()
-    }
+    @objc private func closeTapped() { closeAndCleanup(background: false) }
 
-    func closeAndCleanup() {
+    func closeAndCleanup(background: Bool) {
         if cleaned { return }
         cleaned = true
         hideTimer?.invalidate()
@@ -454,7 +466,7 @@ final class VaultVideoViewerController: UIViewController {
         } else if presentingViewController != nil {
             dismiss(animated: false)
         }
-        onClose?()
+        onClose?(background)
     }
 
     private static func timeText(_ seconds: Double) -> String {

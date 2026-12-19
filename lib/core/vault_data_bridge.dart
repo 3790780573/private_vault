@@ -29,8 +29,8 @@ class VaultDataBridge {
     await _invoke<Object?>('trash.save', {'json': jsonEncode(index.toJson())});
   }
 
-  Future<void> openViewer(VaultItemRecord item) async {
-    await _invoke<Object?>('viewer.open', {
+  Future<bool> openViewer(VaultItemRecord item) async {
+    final value = await _invoke<Object?>('viewer.open', {
       'itemId': item.id,
       'blobId': item.blobId,
       'displayName': item.displayName,
@@ -41,6 +41,7 @@ class VaultDataBridge {
       'sizeBytes': item.sizeBytes,
       'importedAtUtcMs': item.importedAtUtcMs,
     });
+    return value == true;
   }
 
   Map<String, Object?> _decodeObject(String text) {

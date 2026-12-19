@@ -31,7 +31,7 @@ class LibraryPage extends StatefulWidget {
   final ValueChanged<VaultImportSource> onImport;
   final VoidCallback? onManageFolders;
   final VoidCallback? onViewerOpened;
-  final VoidCallback? onViewerClosed;
+  final ValueChanged<bool>? onViewerClosed;
   final VaultDataBridge? dataBridge;
   final VaultBridge? bridge;
   @override
@@ -114,8 +114,9 @@ class _LibraryPageState extends State<LibraryPage> {
   }
   Future<void> _open(BuildContext context, VaultItemRecord item) async {
     widget.onViewerOpened?.call();
+    var closedInBackground = false;
     try {
-      await (dataBridge ?? VaultDataBridge()).openViewer(item);
+      closedInBackground = await (dataBridge ?? VaultDataBridge()).openViewer(item);
     } on VaultBridgeException catch (error) {
       if (!context.mounted) return;
       final message = switch (error.code) {
@@ -128,7 +129,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('无法打开该文件')));
     } finally {
-      widget.onViewerClosed?.call();
+      widget.onViewerClosed?.call(closedInBackground);
     }
   }
   Future<void> _deleteItem(BuildContext context, VaultItemRecord item) async {

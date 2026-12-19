@@ -3,19 +3,20 @@ import UIKit
 final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let fileURL: URL
     private let metadata: VaultViewerMetadata
-    private let onClose: (() -> Void)?
+    private let onClose: ((Bool) -> Void)?
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let errorLabel = UILabel()
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
+    private var closedForBackground = false
     private lazy var topBar: VaultViewerTopBar = {
         let bar = VaultViewerTopBar(metadata: metadata)
         bar.backButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
         return bar
     }()
 
-    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: (() -> Void)? = nil) {
+    init(fileURL: URL, metadata: VaultViewerMetadata, onClose: ((Bool) -> Void)? = nil) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
@@ -69,13 +70,10 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         doubleTap.numberOfTapsRequired = 2
         scrollView.addGestureRecognizer(doubleTap)
         let center = NotificationCenter.default
-        for name in [
-            UIApplication.willResignActiveNotification,
-            UIApplication.didEnterBackgroundNotification,
-            UIScene.willDeactivateNotification
-        ] {
+        for name in [UIApplication.didEnterBackgroundNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.closeAndCleanup()
+                self?.closedForBackground = true
+                self?.closeAndCleanup(background: true)
             })
         }
     }
@@ -88,7 +86,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        closeAndCleanup()
+        closeAndCleanup(background: closedForBackground)
     }
 
     deinit {
@@ -100,9 +98,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         imageView
     }
 
-    @objc private func closeTapped() {
-        closeAndCleanup()
-    }
+    @objc private func closeTapped() { closeAndCleanup(background: false) }
 
     @objc private func toggleZoom(_ gesture: UITapGestureRecognizer) {
         if scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 {
@@ -117,7 +113,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         }
     }
 
-    func closeAndCleanup() {
+    func closeAndCleanup(background: Bool) {
         if cleaned { return }
         cleaned = true
         imageView.image = nil
@@ -127,6 +123,6 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         } else if presentingViewController != nil {
             dismiss(animated: false)
         }
-        onClose?()
+        onClose?(background)
     }
 }
