@@ -86,8 +86,10 @@ class _HomeShellState extends State<HomeShell> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(0, 0, 0, 8),
-        child: GlassTabBar(
+        minimum: const EdgeInsets.fromLTRB(0, 0, 0, 0),
+        child: Transform.translate(
+          offset: const Offset(0, 12),
+          child: GlassTabBar(
           tabs: const [
             GlassTab(
               label: '库',
@@ -115,6 +117,7 @@ class _HomeShellState extends State<HomeShell> {
           onSelected: _selectTab,
           tint: scheme.primary,
           brightness: Theme.of(context).brightness,
+          ),
         ),
       ),
     );
