@@ -1,7 +1,7 @@
 name: private_vault
 description: "相匣 · 私密相册"
 publish_to: 'none'
-version: 2.1.7+9
+version: 2.2.7+10
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

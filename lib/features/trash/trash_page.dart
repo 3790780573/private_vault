@@ -160,6 +160,16 @@ class _TrashPageState extends State<TrashPage> {
     setState(_selected.clear);
     if (removed.isNotEmpty) await _deleteBlobs(removed, '已清空 ${removed.length} 项');
   }
+  Future<void> _openViewer(VaultItemRecord item) async {
+    try {
+      await _data.openViewer(item);
+    } on VaultBridgeException catch (error) {
+      if (!mounted) return;
+      _toast(error.code == 'viewer_unsupported' ? '这种文件暂时不支持预览' : '无法打开该文件');
+    } catch (_) {
+      if (mounted) _toast('无法打开该文件');
+    }
+  }
   String _visibleName(VaultItemRecord item) {
     final name = item.displayName.trim();
     if (!RegExp(r'^item-\d+(\.[A-Za-z0-9]+)?$', caseSensitive: false).hasMatch(name)) return name;
@@ -177,7 +187,9 @@ class _TrashPageState extends State<TrashPage> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
-        final entries = widget.controller.trash.items;
+        final entries = widget.controller.trash.items
+            .where((entry) => entry.item.category == widget.controller.category)
+            .toList();
         final theme = Theme.of(context);
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
@@ -215,6 +227,29 @@ class _TrashPageState extends State<TrashPage> {
                   ]),
                 ),
               ),
+              if (!_selecting) ...[
+                const SizedBox(height: 8),
+                VaultGlassSurface(
+                  kind: 'capsule',
+                  padding: const EdgeInsets.all(3),
+                  child: VaultGlassSegment(
+                    labels: [
+                      for (final category in MediaCategory.values)
+                        category == MediaCategory.photo
+                            ? '照片'
+                            : category == MediaCategory.video
+                                ? '视频'
+                                : '文件',
+                    ],
+                    selectedIndex: widget.controller.category.index,
+                    onChanged: (index) {
+                      if (index >= 0 && index < MediaCategory.values.length) {
+                        widget.controller.selectCategory(MediaCategory.values[index]);
+                      }
+                    },
+                  ),
+                ),
+              ],
               Expanded(
                 child: entries.isEmpty
                     ? Center(
@@ -244,7 +279,7 @@ class _TrashPageState extends State<TrashPage> {
                                   label: _visibleName(entry.item),
                                   selecting: _selecting,
                                   selected: _selected.contains(entry.item.id),
-                                  onTap: () => _toggleSelection(entry.item.id),
+                                  onTap: () => _selecting ? _toggleSelection(entry.item.id) : _openViewer(entry.item),
                                   onLongPress: () => _openMenu(entry.item),
                                 );
                               },
@@ -261,7 +296,7 @@ class _TrashPageState extends State<TrashPage> {
                               final deleted = DateTime.fromMillisecondsSinceEpoch(entry.deletedAtUtcMs).toLocal().toString().substring(0, 16);
                               return ListTile(
                                 onLongPress: () => _openMenu(item),
-                                onTap: _selecting ? () => _toggleSelection(item.id) : null,
+                                onTap: _selecting ? () => _toggleSelection(item.id) : () => _openViewer(item),
                                 leading: SizedBox(
                                   width: 68,
                                   height: 68,

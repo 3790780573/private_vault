@@ -157,36 +157,6 @@ class _SettingsPageState extends State<SettingsPage> {
     thumbnailBlobId: null, keyEpoch: item.keyEpoch, importedAtUtcMs: item.importedAtUtcMs,
   );
 
-  Future<void> _cleanupThumbnails() async {
-    final library = widget.controller.library;
-    final trash = widget.controller.trash;
-    final ids = <String>[
-      for (final item in library.items) if (item.thumbnailBlobId != null) item.thumbnailBlobId!,
-      for (final entry in trash.items) if (entry.item.thumbnailBlobId != null) entry.item.thumbnailBlobId!,
-    ];
-    if (ids.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有缩略图缓存')));
-      return;
-    }
-    var failed = ids.length;
-    try { failed = (await VaultBlobBridge().deleteMany(ids)).failed; } catch (_) {}
-    final newLibrary = library.copyWith(
-      items: [for (final item in library.items) item.thumbnailBlobId == null ? item : _withoutThumbnail(item)],
-      revision: library.revision + 1,
-    );
-    final newTrash = trash.copyWith(
-      items: [for (final entry in trash.items) entry.item.thumbnailBlobId == null
-        ? entry : TrashItemRecord(item: _withoutThumbnail(entry.item), deletedAtUtcMs: entry.deletedAtUtcMs)],
-      revision: trash.revision + 1,
-    );
-    widget.controller.replaceIndexes(library: newLibrary, trash: newTrash);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(failed > 0 ? '缩略图缓存已清理，但有 $failed 个密文文件删除失败' : '已清理 ${ids.length} 张缩略图'),
-      ));
-    }
-  }
-
   Future<void> _showAbout() async {
     await Navigator.of(context).push<void>(
       VaultSpringPageRoute(
@@ -214,7 +184,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(children: [
                   _aboutRow(aboutContext, '作者', 'LTY'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
-                  _aboutRow(aboutContext, '版本', '2.1.7'),
+                  _aboutRow(aboutContext, '版本', '2.2.7'),
                   Divider(height: 1, color: Theme.of(aboutContext).colorScheme.onSurface.withAlpha(24)),
                   _aboutRow(aboutContext, '工程名', 'private_vault'),
                 ]),
@@ -397,7 +367,6 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
             _tile('backup_import', '从备份导入', icon: Icons.settings_backup_restore_rounded,
               onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
-            _tile('cleanup', '清理缩略图缓存', icon: Icons.cleaning_services_outlined, onTap: _cleanupThumbnails),
             _tile('about', '关于相匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
           ]),
           const SizedBox(height: 2),
