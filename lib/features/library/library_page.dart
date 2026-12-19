@@ -147,6 +147,9 @@ class _LibraryPageState extends State<LibraryPage> {
         onDelete: () {
           controller.deleteItem(itemId: item.id, nowMs: DateTime.now().millisecondsSinceEpoch);
         },
+        onFavorite: () {
+          controller.toggleFavorite(item.id);
+        },
       );
     } on VaultBridgeException catch (error) {
       if (!context.mounted) return;

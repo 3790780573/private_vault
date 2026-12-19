@@ -25,6 +25,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private let detailMetaLabel = UILabel()
     private var pixelWidth = 0
     private var pixelHeight = 0
+    private var isFavorite: Bool
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
@@ -38,11 +39,13 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         fileURL: URL,
         metadata: VaultViewerMetadata,
         onClose: ((Bool) -> Void)? = nil,
-        eventMessenger: FlutterBinaryMessenger? = nil
+        eventMessenger: FlutterBinaryMessenger? = nil,
+        isFavorite: Bool = false
     ) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
+        self.isFavorite = isFavorite
         self.eventChannel = eventMessenger.map {
             FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
         }
@@ -121,6 +124,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
         configureBottomCapsule()
         configureDetailPopup()
+        updateFavoriteButton()
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
         doubleTap.numberOfTapsRequired = 2
@@ -230,6 +234,8 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
     @objc private func favoriteTapped() {
         eventChannel?.invokeMethod("favorite", arguments: nil)
+        isFavorite.toggle()
+        updateFavoriteButton()
     }
 
     @objc private func deleteTapped() {
@@ -274,6 +280,13 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         button.addTarget(self, action: action, for: .touchUpInside)
         button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
         button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+    }
+
+    private func updateFavoriteButton() {
+        favoriteButton.setImage(
+            UIImage(systemName: isFavorite ? "heart.fill" : "heart", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)),
+            for: .normal
+        )
     }
 
     private func configureDetailPopup() {

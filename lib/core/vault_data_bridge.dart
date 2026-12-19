@@ -14,6 +14,7 @@ class VaultDataBridge {
   static void Function()? _onPrevious;
   static void Function()? _onNext;
   static void Function()? _onDelete;
+  static void Function()? _onFavorite;
 
   Future<dynamic> _handleEvent(MethodCall call) async {
     switch (call.method) {
@@ -23,6 +24,8 @@ class VaultDataBridge {
         _onNext?.call();
       case 'delete':
         _onDelete?.call();
+      case 'favorite':
+        _onFavorite?.call();
     }
     return null;
   }
@@ -52,10 +55,12 @@ class VaultDataBridge {
     void Function()? onPrevious,
     void Function()? onNext,
     void Function()? onDelete,
+    void Function()? onFavorite,
   }) async {
     _onPrevious = onPrevious;
     _onNext = onNext;
     _onDelete = onDelete;
+    _onFavorite = onFavorite;
     try {
       final value = await _invoke<Object?>('viewer.open', {
         'itemId': item.id,
@@ -67,12 +72,14 @@ class VaultDataBridge {
         'category': item.category.wire,
         'sizeBytes': item.sizeBytes,
         'importedAtUtcMs': item.importedAtUtcMs,
+        'isFavorite': item.isFavorite,
       });
       return value == true;
     } finally {
       _onPrevious = null;
       _onNext = null;
       _onDelete = null;
+      _onFavorite = null;
     }
   }
 

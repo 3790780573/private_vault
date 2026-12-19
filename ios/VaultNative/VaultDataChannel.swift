@@ -100,11 +100,18 @@ final class VaultDataChannel {
             sizeBytes: fileSize > 0 ? fileSize : nil,
             importedAtUtcMs: (args["importedAtUtcMs"] as? NSNumber)?.int64Value
         )
+        let isFavorite = (args["isFavorite"] as? NSNumber)?.boolValue ?? false
         let viewer: UIViewController
         if category == "video" {
             viewer = VaultVideoViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) }, eventMessenger: messenger)
         } else if category == "photo" {
-            viewer = VaultImageViewerController(fileURL: temporary, metadata: metadata, onClose: { background in result(background) }, eventMessenger: messenger)
+            viewer = VaultImageViewerController(
+                fileURL: temporary,
+                metadata: metadata,
+                onClose: { background in result(background) },
+                eventMessenger: messenger,
+                isFavorite: isFavorite
+            )
         } else if category == "file" {
             let type = UTType(uti)
             let kind: VaultReadOnlyDocumentKind
