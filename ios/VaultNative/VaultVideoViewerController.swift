@@ -34,6 +34,9 @@ final class VaultVideoViewerController: UIViewController {
     private let previewContainer = UIView()
     private let previewImageView = UIImageView()
     private let previewTimeLabel = UILabel()
+    private let navigator = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let navigatorImage = UIImageView()
+    private let navigatorFrame = UIView()
     private var imageGenerator: AVAssetImageGenerator?
     private var previewToken = 0
     private var previewValue = 0.0
@@ -48,6 +51,7 @@ final class VaultVideoViewerController: UIViewController {
     private var didAutoplay = false
     private var playbackEnded = false
     private var playbackSpeed: Float = 1.0
+    private var lastNavigatorSecond = -1
     private var cleaned = false
     private var closedForBackground = false
 
@@ -154,6 +158,8 @@ final class VaultVideoViewerController: UIViewController {
         let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
         rightSwipe.direction = .right
         view.addGestureRecognizer(rightSwipe)
+        let dismissPan = UIPanGestureRecognizer(target: self, action: #selector(handleDismissPan(_:)))
+        view.addGestureRecognizer(dismissPan)
 
         previewContainer.backgroundColor = .clear
         previewContainer.layer.cornerRadius = 12
@@ -171,6 +177,21 @@ final class VaultVideoViewerController: UIViewController {
         previewContainer.addSubview(previewImageView)
         previewContainer.addSubview(previewTimeLabel)
         view.addSubview(previewContainer)
+        navigator.layer.cornerRadius = 14
+        navigator.layer.cornerCurve = .continuous
+        navigator.clipsToBounds = true
+        navigator.layer.borderWidth = 0.6
+        navigator.layer.borderColor = UIColor.white.withAlphaComponent(0.24).cgColor
+        navigator.alpha = 0
+        navigator.isUserInteractionEnabled = false
+        navigatorImage.contentMode = .scaleAspectFit
+        navigatorImage.backgroundColor = .black
+        navigatorFrame.layer.borderColor = UIColor.yellow.cgColor
+        navigatorFrame.layer.borderWidth = 1.5
+        navigatorFrame.backgroundColor = .clear
+        navigator.contentView.addSubview(navigatorImage)
+        navigator.contentView.addSubview(navigatorFrame)
+        view.addSubview(navigator)
 
         scrubber.onBegan = { [weak self] in
             self?.isScrubbing = true
@@ -283,6 +304,9 @@ final class VaultVideoViewerController: UIViewController {
         if previewContainer.alpha > 0 {
             layoutScrubPreview(value: previewValue, hasImage: previewImageView.image != nil)
         }
+        navigator.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 70, width: 120, height: 150)
+        navigatorImage.frame = navigator.bounds
+        navigatorFrame.frame = navigator.bounds
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -317,6 +341,7 @@ final class VaultVideoViewerController: UIViewController {
             }
             updateDuration()
             updateBuffered()
+            updateNavigatorThumbnail(at: 0)
             if let item = player.currentItem, item.presentationSize.width > 0, item.presentationSize.height > 0 {
                 detailMetaLabel.text = metadata.infoText(
                     width: Int(item.presentationSize.width),
@@ -359,6 +384,24 @@ final class VaultVideoViewerController: UIViewController {
             scrubber.value = min(1, current / totalSeconds)
         }
         updateBuffered()
+        let whole = Int(current)
+        if whole != lastNavigatorSecond {
+            lastNavigatorSecond = whole
+            updateNavigatorThumbnail(at: current)
+        }
+    }
+
+    private func updateNavigatorThumbnail(at seconds: Double) {
+        guard let generator = imageGenerator else { return }
+        let time = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        generator.cancelAllCGImageGeneration()
+        generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)]) { [weak self] _, cgImage, _, result, _ in
+            guard let self = self, result == .succeeded, let cgImage = cgImage else { return }
+            DispatchQueue.main.async {
+                self.navigatorImage.image = UIImage(cgImage: cgImage)
+                self.navigator.alpha = 1
+            }
+        }
     }
 
     private func updateDuration() {
@@ -544,6 +587,29 @@ final class VaultVideoViewerController: UIViewController {
     }
 
     @objc private func closeTapped() { closeAndCleanup(background: false) }
+
+    @objc private func handleDismissPan(_ gesture: UIPanGestureRecognizer) {
+        let translation = gesture.translation(in: view)
+        switch gesture.state {
+        case .changed:
+            guard translation.y > 0 else { return }
+            let progress = min(1, translation.y / 600)
+            view.transform = CGAffineTransform(translationX: 0, y: translation.y)
+                .scaledBy(x: 1 - progress * 0.3, y: 1 - progress * 0.3)
+            view.alpha = 1 - progress
+        case .ended, .cancelled, .failed:
+            if translation.y > 140 {
+                closeAndCleanup(background: false)
+            } else {
+                UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.4, options: []) {
+                    self.view.transform = .identity
+                    self.view.alpha = 1
+                }
+            }
+        default:
+            break
+        }
+    }
 
     @objc private func favoriteTapped() {
         eventChannel?.invokeMethod("favorite", arguments: nil)

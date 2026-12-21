@@ -87,6 +87,8 @@ final class VaultDocumentViewerController: UIViewController {
                 self?.closeAndCleanup()
             })
         }
+        let dismissPan = UIPanGestureRecognizer(target: self, action: #selector(handleDismissPan(_:)))
+        view.addGestureRecognizer(dismissPan)
     }
 
     override func viewDidLayoutSubviews() {
@@ -138,6 +140,29 @@ final class VaultDocumentViewerController: UIViewController {
         eventChannel?.invokeMethod("favorite", arguments: nil)
         isFavorite.toggle()
         updateFavoriteButton()
+    }
+
+    @objc private func handleDismissPan(_ gesture: UIPanGestureRecognizer) {
+        let translation = gesture.translation(in: view)
+        switch gesture.state {
+        case .changed:
+            guard translation.y > 0 else { return }
+            let progress = min(1, translation.y / 600)
+            view.transform = CGAffineTransform(translationX: 0, y: translation.y)
+                .scaledBy(x: 1 - progress * 0.3, y: 1 - progress * 0.3)
+            view.alpha = 1 - progress
+        case .ended, .cancelled, .failed:
+            if translation.y > 140 {
+                closeAndCleanup()
+            } else {
+                UIView.animate(withDuration: 0.28, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.4, options: []) {
+                    self.view.transform = .identity
+                    self.view.alpha = 1
+                }
+            }
+        default:
+            break
+        }
     }
 
     @objc private func deleteTapped() {
