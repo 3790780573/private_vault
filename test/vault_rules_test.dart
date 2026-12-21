@@ -267,4 +267,22 @@ void main() {
     expect(byId['ff']?.folderId, 'default-file');
     controller.dispose();
   });
+
+  test('默认文件夹改名保留默认后缀且不可删除', () {
+    final library = VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000);
+    final renamed = FolderRules.renameFolder(library, folderId: 'default-photo', name: '我的照片');
+    final folder = renamed.folders.firstWhere((f) => f.id == 'default-photo');
+    expect(folder.name, '我的照片 (默认)');
+    expect(folder.isDefault, isTrue);
+    expect(
+      () => FolderRules.deleteFolder(
+        renamed,
+        VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+        folderId: 'default-photo',
+        mode: FolderDeleteMode.moveToDefault,
+        nowMs: 2000,
+      ),
+      throwsA(isA<FolderRuleError>()),
+    );
+  });
 }
