@@ -4,8 +4,8 @@ import Flutter
 import UIKit
 
 final class VaultVideoViewerController: UIViewController {
-    private let fileURL: URL
-    private let metadata: VaultViewerMetadata
+    private var fileURL: URL
+    private var metadata: VaultViewerMetadata
     private let onClose: ((Bool) -> Void)?
     private let player = AVPlayer()
     private let playerLayer = AVPlayerLayer()
