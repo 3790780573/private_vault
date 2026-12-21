@@ -82,26 +82,37 @@ final class VaultBackupChannel {
         var temps = [URL]()
         defer { for url in temps { try? FileManager.default.removeItem(at: url) } }
         var inputs = [VaultBackupFileInput]()
+        var damagedItems = [[String: Any]]()
         for (index, item) in items.enumerated() {
-            guard let itemId = item["id"] as? String,
-                  let fileId = VaultImportCoordinator.fileId(forItemId: itemId),
-                  let blobId = item["blob_id"] as? String,
-                  let shaHex = item["plaintext_sha256"] as? String,
-                  let sha = Self.hexData(shaHex),
-                  let epoch = item["key_epoch"] as? NSNumber else {
-                throw VaultBackupChannelFailure.invalidLibraryData
+            let itemId = item["id"] as? String ?? "unknown-\(index)"
+            let itemName = item["display_name"] as? String ?? itemId
+            do {
+                guard let fileId = VaultImportCoordinator.fileId(forItemId: itemId),
+                      let blobId = item["blob_id"] as? String,
+                      let shaHex = item["plaintext_sha256"] as? String,
+                      let sha = Self.hexData(shaHex),
+                      let epoch = item["key_epoch"] as? NSNumber else {
+                    throw VaultBackupChannelFailure.invalidLibraryData
+                }
+                let temporary = try files.decryptToTemporary(
+                    blobId: blobId,
+                    dek: material.dek,
+                    vaultId: material.vaultId,
+                    expectedFileId: fileId,
+                    expectedKeyEpoch: epoch.uint32Value,
+                    expectedPlaintextSHA256: sha
+                )
+                temps.append(temporary)
+                inputs.append(VaultBackupFileInput(id: itemId, sourceURL: temporary))
+            } catch {
+                damagedItems.append([
+                    "id": itemId,
+                    "name": itemName,
+                    "reason": "missing_or_corrupt_blob"
+                ])
             }
-            let temporary = try files.decryptToTemporary(
-                blobId: blobId,
-                dek: material.dek,
-                vaultId: material.vaultId,
-                expectedFileId: fileId,
-                expectedKeyEpoch: epoch.uint32Value,
-                expectedPlaintextSHA256: sha
-            )
-            temps.append(temporary)
-            inputs.append(VaultBackupFileInput(id: itemId, sourceURL: temporary))
-            VaultProgressOverlay.shared.update(percent: Int((Double(index + 1) / Double(max(1, items.count))) * 100))
+            let percent = min(95, Int((Double(index + 1) / Double(max(1, items.count))) * 100))
+            VaultProgressOverlay.shared.update(percent: percent)
         }
         let nowMs = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
         let service = try KeyVaultService(store: bootstrapStore)
@@ -118,12 +129,14 @@ final class VaultBackupChannel {
             createdAtUtcMs: nowMs,
             outputURL: output
         )
+        VaultProgressOverlay.shared.update(percent: 100)
         let old = try FileManager.default.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: nil)
         for url in old where url.path != output.path { try? FileManager.default.removeItem(at: url) }
         return [
             "path": output.path,
             "fileCount": summary.fileCount,
-            "totalDataBytes": NSNumber(value: summary.totalDataBytes)
+            "totalDataBytes": NSNumber(value: summary.totalDataBytes),
+            "damagedItems": damagedItems
         ]
     }
 

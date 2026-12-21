@@ -6,11 +6,13 @@ class VaultBackupCreation {
     required this.path,
     required this.fileCount,
     required this.totalDataBytes,
+    this.damagedItems = const [],
   });
 
   final String path;
   final int fileCount;
   final int totalDataBytes;
+  final List<String> damagedItems;
 
   factory VaultBackupCreation.fromMap(Map<Object?, Object?> map) {
     final path = map['path'];
@@ -23,6 +25,11 @@ class VaultBackupCreation {
       path: path,
       fileCount: count.toInt(),
       totalDataBytes: bytes.toInt(),
+      damagedItems: [
+        if (map['damagedItems'] is List)
+          for (final entry in map['damagedItems'] as List)
+            if (entry is Map && entry['name'] is String) entry['name'] as String,
+      ],
     );
   }
 }

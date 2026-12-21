@@ -20,6 +20,7 @@ class VaultBackupController extends ChangeNotifier {
   String? get error => _error;
   VaultBackupCreation? get latest => _latest;
   String? get backupPath => _latest?.path;
+  List<String> get damagedItems => _latest?.damagedItems ?? const [];
   bool get reminderDue => _reminderDue;
 
   Future<void> onUnlocked() async {
@@ -31,8 +32,15 @@ class VaultBackupController extends ChangeNotifier {
       final preferences = await VaultPreferencesStore().load();
       final now = DateTime.now().millisecondsSinceEpoch;
       if (preferences.lastBackupAtUtcMs > 0 &&
-          now - preferences.lastBackupAtUtcMs > const Duration(days: 7).inMilliseconds) {
+          now - preferences.lastBackupAtUtcMs > const Duration(days: 7).inMilliseconds &&
+          (preferences.lastBackupReminderAtUtcMs == 0 ||
+              now - preferences.lastBackupReminderAtUtcMs > const Duration(days: 1).inMilliseconds)) {
         _reminderDue = true;
+        try {
+          await VaultPreferencesStore().save(
+            preferences.copyWith(lastBackupReminderAtUtcMs: now),
+          );
+        } catch (_) {}
         notifyListeners();
       }
       if (expiry == null) return;
@@ -56,7 +64,10 @@ class VaultBackupController extends ChangeNotifier {
       try {
         final store = VaultPreferencesStore();
         final current = await store.load();
-        await store.save(current.copyWith(lastBackupAtUtcMs: DateTime.now().millisecondsSinceEpoch));
+        await store.save(current.copyWith(
+          lastBackupAtUtcMs: DateTime.now().millisecondsSinceEpoch,
+          lastBackupReminderAtUtcMs: 0,
+        ));
       } catch (_) {}
       _reminderDue = false;
       return true;
@@ -92,7 +103,9 @@ class VaultBackupController extends ChangeNotifier {
 
   Future<bool> _boolAction(Future<bool> Function(String path) action) async {
     final latest = _latest;
-    if (latest == null) return false;
+    if (latest == null || _busy) return false;
+    _busy = true;
+    notifyListeners();
     try {
       final ok = await action(latest.path);
       _error = null;
@@ -104,6 +117,7 @@ class VaultBackupController extends ChangeNotifier {
       _error = '备份操作失败';
       return false;
     } finally {
+      _busy = false;
       notifyListeners();
     }
   }

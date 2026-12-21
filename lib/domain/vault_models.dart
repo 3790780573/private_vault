@@ -529,6 +529,7 @@ class VaultPreferences {
     this.libraryLayout = LibraryLayout.grid,
     this.onboardingCompleted = false,
     this.lastBackupAtUtcMs = 0,
+    this.lastBackupReminderAtUtcMs = 0,
   });
 
   final UnlockMethod unlockMethod;
@@ -540,6 +541,7 @@ class VaultPreferences {
   final LibraryLayout libraryLayout;
   final bool onboardingCompleted;
   final int lastBackupAtUtcMs;
+  final int lastBackupReminderAtUtcMs;
 
   VaultPreferences copyWith({
     UnlockMethod? unlockMethod,
@@ -551,6 +553,7 @@ class VaultPreferences {
     LibraryLayout? libraryLayout,
     bool? onboardingCompleted,
     int? lastBackupAtUtcMs,
+    int? lastBackupReminderAtUtcMs,
   }) {
     return VaultPreferences(
       unlockMethod: unlockMethod ?? this.unlockMethod,
@@ -565,6 +568,7 @@ class VaultPreferences {
       libraryLayout: libraryLayout ?? this.libraryLayout,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       lastBackupAtUtcMs: lastBackupAtUtcMs ?? this.lastBackupAtUtcMs,
+      lastBackupReminderAtUtcMs: lastBackupReminderAtUtcMs ?? this.lastBackupReminderAtUtcMs,
     );
   }
 
@@ -578,6 +582,7 @@ class VaultPreferences {
     'library_layout': libraryLayout.wire,
     'onboarding_completed': onboardingCompleted,
     'last_backup_at_ms': lastBackupAtUtcMs,
+    'last_backup_reminder_at_ms': lastBackupReminderAtUtcMs,
   };
 
   factory VaultPreferences.fromJson(Map<String, Object?> json) {
@@ -600,6 +605,9 @@ class VaultPreferences {
       onboardingCompleted: json['onboarding_completed'] == true,
       lastBackupAtUtcMs: json['last_backup_at_ms'] is num
           ? (json['last_backup_at_ms'] as num).toInt()
+          : 0,
+      lastBackupReminderAtUtcMs: json['last_backup_reminder_at_ms'] is num
+          ? (json['last_backup_reminder_at_ms'] as num).toInt()
           : 0,
     );
   }
