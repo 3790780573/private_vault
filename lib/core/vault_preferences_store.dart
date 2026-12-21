@@ -23,6 +23,10 @@ class VaultPreferencesStore {
       changes.value = preferences;
       return preferences;
     } catch (_) {
+      try {
+        final backup = File('${_file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+        if (await _file.exists()) await _file.copy(backup.path);
+      } catch (_) {}
       return VaultPreferences();
     }
   }

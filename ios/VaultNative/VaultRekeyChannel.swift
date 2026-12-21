@@ -84,8 +84,23 @@ final class VaultRekeyChannel {
                 pending[id] = state
                 result(nil)
             case "rekey.commit":
-                try commit(try planId(args), service: service)
-                result(nil)
+                let id = try planId(args)
+                VaultProgressOverlay.shared.show(text: "正在重建密钥…")
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    guard let self = self else { return }
+                    do {
+                        try self.commit(id, service: service)
+                        DispatchQueue.main.async {
+                            VaultProgressOverlay.shared.hide()
+                            result(nil)
+                        }
+                    } catch {
+                        DispatchQueue.main.async {
+                            VaultProgressOverlay.shared.hide()
+                            result(self.mapError(error))
+                        }
+                    }
+                }
             case "rekey.discard":
                 let id = try planId(args)
                 service.discardPlan(planId: id)

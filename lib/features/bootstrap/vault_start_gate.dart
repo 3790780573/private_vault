@@ -148,7 +148,12 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   Future<void> _unlockedNow() async {
     try {
       final loaded = await _data.loadLibrary();
-      const vaultId = 'local-preview-vault';
+      if (_hasVault == true && loaded == null) {
+        if (!mounted) return;
+        setState(() => _error = '主库索引缺失或损坏，已停止加载以免空库覆盖。请尝试恢复备份或联系支持。');
+        return;
+      }
+      final vaultId = loaded?.vaultId ?? 'local-preview-vault';
       final controller = LibraryController(
         library: loaded ?? VaultDefaults.emptyLibrary(
           vaultId: vaultId,
