@@ -130,7 +130,10 @@ final class VaultDataChannel {
                 fileURL: temporary,
                 displayTitle: displayName,
                 kind: kind,
-                onClose: { background in result(background) }
+                metadata: metadata,
+                onClose: { background in result(background) },
+                eventMessenger: messenger,
+                isFavorite: isFavorite
             )
         } else { try? FileManager.default.removeItem(at: temporary); throw VaultViewerFailure.unsupported }
         guard let presenter = topViewController() else {

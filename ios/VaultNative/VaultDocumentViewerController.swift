@@ -1,4 +1,5 @@
 import PDFKit
+import Flutter
 import UIKit
 
 enum VaultReadOnlyDocumentKind {
@@ -11,6 +12,16 @@ final class VaultDocumentViewerController: UIViewController {
     private let displayTitle: String
     private let kind: VaultReadOnlyDocumentKind
     private let onClose: ((Bool) -> Void)?
+    private let metadata: VaultViewerMetadata
+    private let eventChannel: FlutterMethodChannel?
+    private var isFavorite: Bool
+    private let bottomGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let favoriteButton = UIButton(type: .system)
+    private let deleteButton = UIButton(type: .system)
+    private let detailButton = UIButton(type: .system)
+    private let detailPopup = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+    private let detailDateLabel = UILabel()
+    private let detailMetaLabel = UILabel()
     private let pdfView = PDFView()
     private let textView = UITextView()
     private var observers: [NSObjectProtocol] = []
@@ -21,12 +32,20 @@ final class VaultDocumentViewerController: UIViewController {
         fileURL: URL,
         displayTitle: String,
         kind: VaultReadOnlyDocumentKind,
-        onClose: ((Bool) -> Void)? = nil
+        metadata: VaultViewerMetadata,
+        onClose: ((Bool) -> Void)? = nil,
+        eventMessenger: FlutterBinaryMessenger? = nil,
+        isFavorite: Bool = false
     ) {
         self.fileURL = fileURL
         self.displayTitle = displayTitle
         self.kind = kind
+        self.metadata = metadata
         self.onClose = onClose
+        self.isFavorite = isFavorite
+        self.eventChannel = eventMessenger.map {
+            FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
+        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -54,6 +73,9 @@ final class VaultDocumentViewerController: UIViewController {
             textView.text = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? "无法以文本方式读取该文件"
             view.addSubview(textView)
         }
+        configureBottomCapsule()
+        configureDetailPopup()
+        updateFavoriteButton()
         let center = NotificationCenter.default
         for name in [
             UIApplication.willResignActiveNotification,
@@ -65,6 +87,27 @@ final class VaultDocumentViewerController: UIViewController {
                 self?.closeAndCleanup()
             })
         }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let capsuleWidth: CGFloat = 184
+        let capsuleHeight: CGFloat = 52
+        let bottomY = view.bounds.height - view.safeAreaInsets.bottom - capsuleHeight - 12
+        bottomGlass.frame = CGRect(
+            x: (view.bounds.width - capsuleWidth) / 2,
+            y: bottomY,
+            width: capsuleWidth,
+            height: capsuleHeight
+        )
+        detailPopup.frame = CGRect(
+            x: 40,
+            y: view.safeAreaInsets.top + 90,
+            width: view.bounds.width - 80,
+            height: 132
+        )
+        detailDateLabel.frame = CGRect(x: 16, y: 14, width: detailPopup.bounds.width - 32, height: 22)
+        detailMetaLabel.frame = CGRect(x: 16, y: 42, width: detailPopup.bounds.width - 32, height: 72)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -89,5 +132,101 @@ final class VaultDocumentViewerController: UIViewController {
         } else if presentingViewController != nil {
             dismiss(animated: false)
         }
+    }
+
+    @objc private func favoriteTapped() {
+        eventChannel?.invokeMethod("favorite", arguments: nil)
+        isFavorite.toggle()
+        updateFavoriteButton()
+    }
+
+    @objc private func deleteTapped() {
+        eventChannel?.invokeMethod("delete", arguments: nil)
+        closeAndCleanup()
+    }
+
+    @objc private func detailTapped() {
+        let hidden = detailPopup.alpha > 0.5
+        UIView.animate(withDuration: 0.18) {
+            self.detailPopup.alpha = hidden ? 0 : 1
+        }
+    }
+
+    private func configureBottomCapsule() {
+        bottomGlass.layer.cornerRadius = 26
+        bottomGlass.layer.cornerCurve = .continuous
+        bottomGlass.clipsToBounds = true
+        bottomGlass.layer.borderWidth = 0.6
+        bottomGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        configureCapsuleButton(favoriteButton, symbol: "star", action: #selector(favoriteTapped))
+        configureCapsuleButton(deleteButton, symbol: "trash", action: #selector(deleteTapped))
+        configureCapsuleButton(detailButton, symbol: "info.circle", action: #selector(detailTapped))
+        let content = bottomGlass.contentView
+        favoriteButton.frame = CGRect(x: 10, y: 6, width: 44, height: 40)
+        detailButton.frame = CGRect(x: (content.bounds.width - 44) / 2, y: 6, width: 44, height: 40)
+        deleteButton.frame = CGRect(x: content.bounds.width - 54, y: 6, width: 44, height: 40)
+        content.addSubview(favoriteButton)
+        content.addSubview(detailButton)
+        content.addSubview(deleteButton)
+        view.addSubview(bottomGlass)
+    }
+
+    private func configureCapsuleButton(_ button: UIButton, symbol: String, action: Selector) {
+        button.tintColor = .white
+        button.setImage(
+            UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)),
+            for: .normal
+        )
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.addTarget(self, action: #selector(pressDown(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(pressUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+    }
+
+    private func updateFavoriteButton() {
+        favoriteButton.setImage(
+            UIImage(systemName: isFavorite ? "star.fill" : "star", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)),
+            for: .normal
+        )
+    }
+
+    private func configureDetailPopup() {
+        detailPopup.layer.cornerRadius = 22
+        detailPopup.layer.cornerCurve = .continuous
+        detailPopup.clipsToBounds = true
+        detailPopup.layer.borderWidth = 0.6
+        detailPopup.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        detailPopup.alpha = 0
+        detailPopup.isUserInteractionEnabled = true
+        detailDateLabel.text = metadata.dateLabel
+        detailDateLabel.textColor = .white
+        detailDateLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        var meta = metadata.infoText()
+        if kind == .pdf, let count = pdfView.document?.pageCount, count > 0 {
+            meta += " · \(count) 页"
+        }
+        detailMetaLabel.text = meta
+        detailMetaLabel.textColor = UIColor.white.withAlphaComponent(0.85)
+        detailMetaLabel.font = .systemFont(ofSize: 13)
+        detailMetaLabel.numberOfLines = 0
+        detailPopup.contentView.addSubview(detailDateLabel)
+        detailPopup.contentView.addSubview(detailMetaLabel)
+        view.addSubview(detailPopup)
+    }
+
+    @objc private func pressDown(_ sender: UIButton) {
+        UIView.animate(withDuration: 0.12) {
+            sender.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+        }
+    }
+
+    @objc private func pressUp(_ sender: UIButton) {
+        UIView.animate(
+            withDuration: 0.28,
+            delay: 0,
+            usingSpringWithDamping: 0.6,
+            initialSpringVelocity: 0.4,
+            options: [],
+            animations: { sender.transform = .identity }
+        )
     }
 }
