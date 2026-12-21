@@ -165,18 +165,19 @@ final class VaultRekeyChannel {
     private func commit(_ id: UUID, service: KeyVaultService) throws {
         guard let state = pending[id] else { throw VaultRekeyFailure.noPlan }
         guard let newMaterial = state.newMaterial else { throw VaultRekeyFailure.notConfirmed }
+        let guardEngine = VaultBootstrapGuard(vaultRoot: root)
+        let needsRecoveryCommit = try guardEngine.currentPhase() == .recoveryOpen
         try VaultRekeyMigration.migrate(
             root: root,
             old: state.oldMaterial,
             new: newMaterial
         ) {
+            if needsRecoveryCommit {
+                try guardEngine.completeRecoveryCommit()
+            }
             _ = try service.commitPlan(planId: id)
         }
         VaultSessionStore.shared.accept(newMaterial)
-        let guardEngine = VaultBootstrapGuard(vaultRoot: root)
-        if try guardEngine.currentPhase() == .recoveryOpen {
-            try guardEngine.completeRecoveryCommit()
-        }
         pending.removeValue(forKey: id)
     }
 
