@@ -12,8 +12,6 @@ final class VaultImportChannel {
     private var photosPicker: VaultPhotosPicker?
     private var documentPicker: VaultDocumentPicker?
     private var pending: FlutterResult?
-    private var progressContainer: UIView?
-    private var progressLabel: UILabel?
     static func register(messenger: FlutterBinaryMessenger) {
         shared = VaultImportChannel(messenger: messenger)
     }
@@ -84,7 +82,7 @@ final class VaultImportChannel {
     private func finishPhotos(_ files: [VaultPickedPhotoFile]) {
         guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
-        showProgress("正在导入…")
+        VaultProgressOverlay.shared.show(text: "正在导入…")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             let batch = files.first?.url.deletingLastPathComponent()
@@ -106,13 +104,13 @@ final class VaultImportChannel {
                         failed = true
                     }
                     let percent = Int((Double(index + 1) / Double(max(1, files.count))) * 100)
-                    self.updateProgress("\(percent)%")
+                    VaultProgressOverlay.shared.update(percent: percent)
                 }
                 if failed { break }
             }
             if let batch = batch { try? FileManager.default.removeItem(at: batch) }
             DispatchQueue.main.async {
-                self.hideProgress()
+                VaultProgressOverlay.shared.hide()
                 if failed || output.count != files.count {
                     self.fail("import_failed")
                 } else {
@@ -124,7 +122,7 @@ final class VaultImportChannel {
     private func finishDocuments(_ files: [VaultPickedDocumentFile]) {
         guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
-        showProgress("正在导入…")
+        VaultProgressOverlay.shared.show(text: "正在导入…")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             let batch = files.first?.url.deletingLastPathComponent()
@@ -145,13 +143,13 @@ final class VaultImportChannel {
                         failed = true
                     }
                     let percent = Int((Double(index + 1) / Double(max(1, files.count))) * 100)
-                    self.updateProgress("\(percent)%")
+                    VaultProgressOverlay.shared.update(percent: percent)
                 }
                 if failed { break }
             }
             if let batch = batch { try? FileManager.default.removeItem(at: batch) }
             DispatchQueue.main.async {
-                self.hideProgress()
+                VaultProgressOverlay.shared.hide()
                 if failed || output.count != files.count {
                     self.fail("import_failed")
                 } else {
@@ -219,49 +217,6 @@ final class VaultImportChannel {
         result?(FlutterError(code: code, message: "Import failed", details: nil))
     }
 
-    private func showProgress(_ text: String) {
-        DispatchQueue.main.async {
-            guard self.progressContainer == nil,
-                  let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-                  let window = scene.windows.first(where: { $0.isKeyWindow }) else { return }
-            let container = UIView(frame: window.bounds)
-            container.backgroundColor = UIColor.black.withAlphaComponent(0.16)
-            let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
-            card.layer.cornerRadius = 22
-            card.layer.cornerCurve = .continuous
-            card.clipsToBounds = true
-            card.frame = CGRect(x: 0, y: 0, width: 168, height: 140)
-            card.center = container.center
-            let spinner = UIActivityIndicatorView(style: .large)
-            spinner.startAnimating()
-            spinner.center = CGPoint(x: 84, y: 46)
-            let label = UILabel(frame: CGRect(x: 12, y: 82, width: 144, height: 44))
-            label.text = text
-            label.textColor = .white
-            label.textAlignment = .center
-            label.font = .monospacedDigitSystemFont(ofSize: 16, weight: .medium)
-            card.contentView.addSubview(spinner)
-            card.contentView.addSubview(label)
-            container.addSubview(card)
-            window.addSubview(container)
-            self.progressContainer = container
-            self.progressLabel = label
-        }
-    }
-
-    private func updateProgress(_ text: String) {
-        DispatchQueue.main.async {
-            self.progressLabel?.text = text
-        }
-    }
-
-    private func hideProgress() {
-        DispatchQueue.main.async {
-            self.progressContainer?.removeFromSuperview()
-            self.progressContainer = nil
-            self.progressLabel = nil
-        }
-    }
     private func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }

@@ -45,10 +45,21 @@ final class VaultBackupChannel {
             result(FlutterError(code: "not_unlocked", message: "Session is locked", details: nil))
             return
         }
-        do {
-            result(try createBackup(material: material))
-        } catch {
-            result(FlutterError(code: "backup_failed", message: "Backup failed", details: nil))
+        VaultProgressOverlay.shared.show(text: "正在生成备份…")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            do {
+                let value = try self.createBackup(material: material)
+                DispatchQueue.main.async {
+                    VaultProgressOverlay.shared.hide()
+                    result(value)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    VaultProgressOverlay.shared.hide()
+                    result(FlutterError(code: "backup_failed", message: "Backup failed", details: nil))
+                }
+            }
         }
     }
 
@@ -71,7 +82,7 @@ final class VaultBackupChannel {
         var temps = [URL]()
         defer { for url in temps { try? FileManager.default.removeItem(at: url) } }
         var inputs = [VaultBackupFileInput]()
-        for item in items {
+        for (index, item) in items.enumerated() {
             guard let itemId = item["id"] as? String,
                   let fileId = VaultImportCoordinator.fileId(forItemId: itemId),
                   let blobId = item["blob_id"] as? String,
@@ -90,6 +101,7 @@ final class VaultBackupChannel {
             )
             temps.append(temporary)
             inputs.append(VaultBackupFileInput(id: itemId, sourceURL: temporary))
+            VaultProgressOverlay.shared.update(percent: Int((Double(index + 1) / Double(max(1, items.count))) * 100))
         }
         let nowMs = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
         let service = try KeyVaultService(store: bootstrapStore)
