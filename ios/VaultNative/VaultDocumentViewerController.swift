@@ -8,11 +8,11 @@ enum VaultReadOnlyDocumentKind {
 }
 
 final class VaultDocumentViewerController: UIViewController {
-    private let fileURL: URL
+    private var fileURL: URL
     private let displayTitle: String
     private let kind: VaultReadOnlyDocumentKind
     private let onClose: ((Bool) -> Void)?
-    private let metadata: VaultViewerMetadata
+    private var metadata: VaultViewerMetadata
     private let eventChannel: FlutterMethodChannel?
     private var isFavorite: Bool
     private let bottomGlass = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
@@ -27,6 +27,9 @@ final class VaultDocumentViewerController: UIViewController {
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
+    private let mediaItems: [VaultViewerMediaItem]
+    private var currentIndex: Int
+    private let loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))?
 
     init(
         fileURL: URL,
@@ -35,7 +38,10 @@ final class VaultDocumentViewerController: UIViewController {
         metadata: VaultViewerMetadata,
         onClose: ((Bool) -> Void)? = nil,
         eventMessenger: FlutterBinaryMessenger? = nil,
-        isFavorite: Bool = false
+        isFavorite: Bool = false,
+        mediaItems: [VaultViewerMediaItem] = [],
+        currentIndex: Int = 0,
+        loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))? = nil
     ) {
         self.fileURL = fileURL
         self.displayTitle = displayTitle
@@ -43,6 +49,9 @@ final class VaultDocumentViewerController: UIViewController {
         self.metadata = metadata
         self.onClose = onClose
         self.isFavorite = isFavorite
+        self.mediaItems = mediaItems
+        self.currentIndex = currentIndex
+        self.loadMedia = loadMedia
         self.eventChannel = eventMessenger.map {
             FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
         }
@@ -89,6 +98,12 @@ final class VaultDocumentViewerController: UIViewController {
         }
         let dismissPan = UIPanGestureRecognizer(target: self, action: #selector(handleDismissPan(_:)))
         view.addGestureRecognizer(dismissPan)
+        let leftSwipe = UISwipeGestureRecognizer(target: self, action: #selector(nextTapped))
+        leftSwipe.direction = .left
+        view.addGestureRecognizer(leftSwipe)
+        let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
+        rightSwipe.direction = .right
+        view.addGestureRecognizer(rightSwipe)
     }
 
     override func viewDidLayoutSubviews() {
@@ -140,6 +155,55 @@ final class VaultDocumentViewerController: UIViewController {
         eventChannel?.invokeMethod("favorite", arguments: nil)
         isFavorite.toggle()
         updateFavoriteButton()
+    }
+
+    @objc private func previousTapped() {
+        move(by: -1)
+    }
+
+    @objc private func nextTapped() {
+        move(by: 1)
+    }
+
+    private func move(by delta: Int) {
+        guard let loadMedia, !mediaItems.isEmpty else { return }
+        let target = currentIndex + delta
+        guard target >= 0, target < mediaItems.count else {
+            bounce()
+            return
+        }
+        do {
+            let media = mediaItems[target]
+            let (url, meta) = try loadMedia(media)
+            let oldURL = fileURL
+            fileURL = url
+            metadata = meta
+            currentIndex = target
+            isFavorite = media.isFavorite
+            switch kind {
+            case .pdf:
+                pdfView.document = PDFDocument(url: url)
+            case .text:
+                textView.text = (try? String(contentsOf: url, encoding: .utf8)) ?? "无法以文本方式读取该文件"
+            }
+            updateFavoriteButton()
+            detailDateLabel.text = meta.dateLabel
+            detailMetaLabel.text = meta.infoText()
+            eventChannel?.invokeMethod("current", arguments: media.id)
+            try? FileManager.default.removeItem(at: oldURL)
+        } catch {
+            bounce()
+        }
+    }
+
+    private func bounce() {
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) {
+            self.view.transform = CGAffineTransform(translationX: 16, y: 0)
+        } completion: { _ in
+            UIView.animate(withDuration: 0.16, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.4, options: []) {
+                self.view.transform = .identity
+            }
+        }
     }
 
     @objc private func handleDismissPan(_ gesture: UIPanGestureRecognizer) {
