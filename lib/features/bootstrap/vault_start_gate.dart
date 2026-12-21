@@ -246,7 +246,12 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
           onViewerClosed: _viewerClosed,
           bridge: widget.bridge,
         ),
-        trash: TrashPage(bridge: widget.bridge, controller: controller),
+        trash: TrashPage(
+          bridge: widget.bridge,
+          controller: controller,
+          onViewerOpened: _viewerOpened,
+          onViewerClosed: _viewerClosed,
+        ),
         settings: SettingsPage(bridge: widget.bridge, controller: controller),
       );
     }

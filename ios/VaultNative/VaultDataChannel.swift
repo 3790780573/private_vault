@@ -126,16 +126,19 @@ final class VaultDataChannel {
             } else if type?.conforms(to: .text) == true {
                 kind = .text
             } else { try? FileManager.default.removeItem(at: temporary); throw VaultViewerFailure.unsupported }
-            viewer = VaultDocumentViewerController(fileURL: temporary, displayTitle: displayName, kind: kind)
+            viewer = VaultDocumentViewerController(
+                fileURL: temporary,
+                displayTitle: displayName,
+                kind: kind,
+                onClose: { background in result(background) }
+            )
         } else { try? FileManager.default.removeItem(at: temporary); throw VaultViewerFailure.unsupported }
         guard let presenter = topViewController() else {
             try? FileManager.default.removeItem(at: temporary)
             throw VaultViewerFailure.noPresenter
         }
-        let waitsForClose = category == "video" || category == "photo"
-        if waitsForClose { viewer.modalPresentationStyle = .fullScreen }
+        viewer.modalPresentationStyle = .fullScreen
         presenter.present(viewer, animated: true)
-        if !waitsForClose { result(nil) }
     }
     private static func hexData(_ hex: String) -> Data? {
         guard hex.count % 2 == 0 else { return nil }

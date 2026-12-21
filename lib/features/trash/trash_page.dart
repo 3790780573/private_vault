@@ -12,9 +12,17 @@ import '../library/vault_thumbnail_image.dart';
 import 'trash_pin_gate.dart';
 
 class TrashPage extends StatefulWidget {
-  const TrashPage({super.key, required this.bridge, required this.controller});
+  const TrashPage({
+    super.key,
+    required this.bridge,
+    required this.controller,
+    this.onViewerOpened,
+    this.onViewerClosed,
+  });
   final VaultBridge bridge;
   final LibraryController controller;
+  final VoidCallback? onViewerOpened;
+  final ValueChanged<bool>? onViewerClosed;
   @override
   State<TrashPage> createState() => _TrashPageState();
 }
@@ -144,12 +152,16 @@ class _TrashPageState extends State<TrashPage> {
     if (removed.isNotEmpty) await _deleteBlobs(removed, '已清空 ${removed.length} 项');
   }
   Future<void> _openViewer(VaultItemRecord item) async {
+    widget.onViewerOpened?.call();
     try {
-      await _data.openViewer(item);
+      final background = await _data.openViewer(item);
+      widget.onViewerClosed?.call(background);
     } on VaultBridgeException catch (error) {
+      widget.onViewerClosed?.call(false);
       if (!mounted) return;
       _toast(error.code == 'viewer_unsupported' ? '这种文件暂时不支持预览' : '无法打开该文件');
     } catch (_) {
+      widget.onViewerClosed?.call(false);
       if (mounted) _toast('无法打开该文件');
     }
   }

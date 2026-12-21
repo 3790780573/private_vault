@@ -10,15 +10,23 @@ final class VaultDocumentViewerController: UIViewController {
     private let fileURL: URL
     private let displayTitle: String
     private let kind: VaultReadOnlyDocumentKind
+    private let onClose: ((Bool) -> Void)?
     private let pdfView = PDFView()
     private let textView = UITextView()
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
+    private var closedForBackground = false
 
-    init(fileURL: URL, displayTitle: String, kind: VaultReadOnlyDocumentKind) {
+    init(
+        fileURL: URL,
+        displayTitle: String,
+        kind: VaultReadOnlyDocumentKind,
+        onClose: ((Bool) -> Void)? = nil
+    ) {
         self.fileURL = fileURL
         self.displayTitle = displayTitle
         self.kind = kind
+        self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -53,6 +61,7 @@ final class VaultDocumentViewerController: UIViewController {
             UIScene.willDeactivateNotification
         ] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.closedForBackground = true
                 self?.closeAndCleanup()
             })
         }
@@ -71,6 +80,7 @@ final class VaultDocumentViewerController: UIViewController {
     func closeAndCleanup() {
         if cleaned { return }
         cleaned = true
+        onClose?(closedForBackground)
         pdfView.document = nil
         textView.text = ""
         try? FileManager.default.removeItem(at: fileURL)
