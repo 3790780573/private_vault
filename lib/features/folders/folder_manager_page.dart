@@ -113,7 +113,7 @@ class FolderManagerPage extends StatelessWidget {
                         width: double.infinity,
                         child: VaultGlassSurface(
                           kind: 'card',
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
                           child: folders.isEmpty
                               ? const SizedBox(
                                   height: 88,
@@ -127,6 +127,7 @@ class FolderManagerPage extends StatelessWidget {
                                   final folder = folders[index];
                                   return ListTile(
                                     key: ValueKey(folder.id),
+                                    visualDensity: VisualDensity.compact,
                                     leading: Icon(folder.isDefault ? Icons.star_rounded : Icons.folder_outlined, size: 22),
                                     title: Text('${folder.name} (${countFor(folder)})', maxLines: 1, overflow: TextOverflow.ellipsis),
                                     subtitle: Text(folder.isDefault ? '默认文件夹，可改名，不可删除' : '长按拖动可排序'),

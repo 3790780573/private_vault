@@ -39,7 +39,9 @@ class FolderRules {
     final folders = index.folders.map((folder) {
       if (folder.id != folderId) return folder;
       found = true;
-      return folder.copyWith(name: clean);
+      if (!folder.isDefault) return folder.copyWith(name: clean);
+      final base = clean.replaceAll(RegExp(r'\s*[（(]默认[)）]\s*$'), '').trim();
+      return folder.copyWith(name: '${base.isEmpty ? '默认' : base} (默认)');
     }).toList(growable: false);
     if (!found) throw FolderRuleError.folderNotFound;
     return index.copyWith(folders: folders, revision: index.revision + 1);
