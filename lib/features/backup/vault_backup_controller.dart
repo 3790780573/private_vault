@@ -21,16 +21,19 @@ class VaultBackupController extends ChangeNotifier {
 
   Future<void> onUnlocked() async {
     if (_evaluated) return;
-    _evaluated = true;
     try {
       final snapshot = await _auth.signatureSnapshot();
+      _evaluated = true;
       final expiry = snapshot.expiresAtUtcMs;
       if (expiry == null) return;
       final remaining = expiry - DateTime.now().millisecondsSinceEpoch;
       if (remaining <= const Duration(hours: 27).inMilliseconds) {
-        await createNow();
+        final ok = await createNow();
+        if (!ok) _evaluated = false;
       }
-    } catch (_) {}
+    } catch (_) {
+      _evaluated = false;
+    }
   }
 
   Future<bool> createNow() async {
