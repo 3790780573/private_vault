@@ -12,6 +12,8 @@ final class VaultImportChannel {
     private var photosPicker: VaultPhotosPicker?
     private var documentPicker: VaultDocumentPicker?
     private var pending: FlutterResult?
+    private var progressContainer: UIView?
+    private var progressLabel: UILabel?
     static func register(messenger: FlutterBinaryMessenger) {
         shared = VaultImportChannel(messenger: messenger)
     }
@@ -82,48 +84,80 @@ final class VaultImportChannel {
     private func finishPhotos(_ files: [VaultPickedPhotoFile]) {
         guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
-        let batch = files.first?.url.deletingLastPathComponent()
-        var output = [[String: Any]]()
-        do {
-            for file in files {
-                let isVideo = UTType(file.typeIdentifier)?.conforms(to: .movie) == true
-                let imported = try coordinator.importFile(
-                    sourceURL: file.url,
-                    displayName: file.url.lastPathComponent,
-                    uti: file.typeIdentifier,
-                    material: material,
-                    nowMs: Int64(Date().timeIntervalSince1970 * 1000)
-                )
-                output.append(payload(imported, category: isVideo ? "video" : "photo", assetIdentifier: file.assetIdentifier))
+        showProgress("正在导入…")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let batch = files.first?.url.deletingLastPathComponent()
+            var output = [[String: Any]]()
+            var failed = false
+            for (index, file) in files.enumerated() {
+                autoreleasepool {
+                    do {
+                        let isVideo = UTType(file.typeIdentifier)?.conforms(to: .movie) == true
+                        let imported = try self.coordinator.importFile(
+                            sourceURL: file.url,
+                            displayName: file.url.lastPathComponent,
+                            uti: file.typeIdentifier,
+                            material: material,
+                            nowMs: Int64(Date().timeIntervalSince1970 * 1000)
+                        )
+                        output.append(self.payload(imported, category: isVideo ? "video" : "photo", assetIdentifier: file.assetIdentifier))
+                    } catch {
+                        failed = true
+                    }
+                    let percent = Int((Double(index + 1) / Double(max(1, files.count))) * 100)
+                    self.updateProgress("\(percent)%")
+                }
+                if failed { break }
             }
             if let batch = batch { try? FileManager.default.removeItem(at: batch) }
-            succeed(output)
-        } catch {
-            if let batch = batch { try? FileManager.default.removeItem(at: batch) }
-            fail("import_failed")
+            DispatchQueue.main.async {
+                self.hideProgress()
+                if failed || output.count != files.count {
+                    self.fail("import_failed")
+                } else {
+                    self.succeed(output)
+                }
+            }
         }
     }
     private func finishDocuments(_ files: [VaultPickedDocumentFile]) {
         guard pending != nil else { return }
         guard let material = VaultSessionStore.shared.currentMaterial() else { return fail("not_unlocked") }
-        let batch = files.first?.url.deletingLastPathComponent()
-        var output = [[String: Any]]()
-        do {
-            for file in files {
-                let imported = try coordinator.importFile(
-                    sourceURL: file.url,
-                    displayName: file.originalName,
-                    uti: file.typeIdentifier,
-                    material: material,
-                    nowMs: Int64(Date().timeIntervalSince1970 * 1000)
-                )
-                output.append(payload(imported, category: "file"))
+        showProgress("正在导入…")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let batch = files.first?.url.deletingLastPathComponent()
+            var output = [[String: Any]]()
+            var failed = false
+            for (index, file) in files.enumerated() {
+                autoreleasepool {
+                    do {
+                        let imported = try self.coordinator.importFile(
+                            sourceURL: file.url,
+                            displayName: file.originalName,
+                            uti: file.typeIdentifier,
+                            material: material,
+                            nowMs: Int64(Date().timeIntervalSince1970 * 1000)
+                        )
+                        output.append(self.payload(imported, category: "file"))
+                    } catch {
+                        failed = true
+                    }
+                    let percent = Int((Double(index + 1) / Double(max(1, files.count))) * 100)
+                    self.updateProgress("\(percent)%")
+                }
+                if failed { break }
             }
             if let batch = batch { try? FileManager.default.removeItem(at: batch) }
-            succeed(output)
-        } catch {
-            if let batch = batch { try? FileManager.default.removeItem(at: batch) }
-            fail("import_failed")
+            DispatchQueue.main.async {
+                self.hideProgress()
+                if failed || output.count != files.count {
+                    self.fail("import_failed")
+                } else {
+                    self.succeed(output)
+                }
+            }
         }
     }
     private func payload(_ imported: VaultImportedObject, category: String, assetIdentifier: String? = nil) -> [String: Any] {
@@ -183,6 +217,50 @@ final class VaultImportChannel {
         photosPicker = nil
         documentPicker = nil
         result?(FlutterError(code: code, message: "Import failed", details: nil))
+    }
+
+    private func showProgress(_ text: String) {
+        DispatchQueue.main.async {
+            guard self.progressContainer == nil,
+                  let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+                  let window = scene.windows.first(where: { $0.isKeyWindow }) else { return }
+            let container = UIView(frame: window.bounds)
+            container.backgroundColor = UIColor.black.withAlphaComponent(0.16)
+            let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+            card.layer.cornerRadius = 22
+            card.layer.cornerCurve = .continuous
+            card.clipsToBounds = true
+            card.frame = CGRect(x: 0, y: 0, width: 168, height: 140)
+            card.center = container.center
+            let spinner = UIActivityIndicatorView(style: .large)
+            spinner.startAnimating()
+            spinner.center = CGPoint(x: 84, y: 46)
+            let label = UILabel(frame: CGRect(x: 12, y: 82, width: 144, height: 44))
+            label.text = text
+            label.textColor = .white
+            label.textAlignment = .center
+            label.font = .monospacedDigitSystemFont(ofSize: 16, weight: .medium)
+            card.contentView.addSubview(spinner)
+            card.contentView.addSubview(label)
+            container.addSubview(card)
+            window.addSubview(container)
+            self.progressContainer = container
+            self.progressLabel = label
+        }
+    }
+
+    private func updateProgress(_ text: String) {
+        DispatchQueue.main.async {
+            self.progressLabel?.text = text
+        }
+    }
+
+    private func hideProgress() {
+        DispatchQueue.main.async {
+            self.progressContainer?.removeFromSuperview()
+            self.progressContainer = nil
+            self.progressLabel = nil
+        }
     }
     private func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
