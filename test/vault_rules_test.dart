@@ -219,4 +219,52 @@ void main() {
     expect(status.failureCount, 5);
     expect(status.lockRemainingMs, 30000);
   });
+
+  test('收藏条目恢复保留收藏状态并回对应分类默认文件夹', () {
+    VaultItemRecord fav(String id, MediaCategory cat, String folder, String sha) => VaultItemRecord(
+      id: id, category: cat, folderId: folder, displayName: '$id.dat', uti: 'public.data',
+      sizeBytes: 1, plaintextSha256Hex: List.filled(64, sha).join(), blobId: 'blob-$id',
+      thumbnailBlobId: null, keyEpoch: 1, importedAtUtcMs: 1000, isFavorite: true,
+    );
+    final items = [
+      fav('fp', MediaCategory.photo, 'default-photo', 'a'),
+      fav('fv', MediaCategory.video, 'gone-video', 'b'),
+      fav('ff', MediaCategory.file, 'default-file', 'c'),
+    ];
+    final empty = VaultDefaults.emptyLibrary(vaultId: 'vault-test', nowMs: 1000);
+    final library = empty.copyWith(
+      folders: [
+        ...empty.folders,
+        FolderRecord(id: 'gone-video', category: MediaCategory.video, name: '临时', sortIndex: 1, isDefault: false, createdAtUtcMs: 1000),
+      ],
+      items: items,
+      revision: 2,
+    );
+    final controller = LibraryController(
+      library: library,
+      trash: VaultDefaults.emptyTrash(vaultId: 'vault-test'),
+    );
+    controller.enableTrash();
+    for (final item in items) {
+      expect(controller.deleteItem(itemId: item.id, nowMs: 2000), isTrue);
+    }
+    final folderDeleted = FolderRules.deleteFolder(
+      controller.library,
+      controller.trash,
+      folderId: 'gone-video',
+      mode: FolderDeleteMode.moveToDefault,
+      nowMs: 2500,
+    );
+    controller.replaceIndexes(library: folderDeleted.library, trash: folderDeleted.trash);
+    final ids = [for (final item in items) item.id];
+    expect(controller.restoreTrashItems(ids), isTrue);
+    final byId = {for (final item in controller.library.items) item.id: item};
+    expect(byId['fp']?.isFavorite, isTrue);
+    expect(byId['fp']?.folderId, 'default-photo');
+    expect(byId['fv']?.isFavorite, isTrue);
+    expect(byId['fv']?.folderId, 'default-video');
+    expect(byId['ff']?.isFavorite, isTrue);
+    expect(byId['ff']?.folderId, 'default-file');
+    controller.dispose();
+  });
 }
