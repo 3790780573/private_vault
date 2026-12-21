@@ -153,8 +153,15 @@ class _TrashPageState extends State<TrashPage> {
   }
   Future<void> _openViewer(VaultItemRecord item) async {
     widget.onViewerOpened?.call();
+    final items = [for (final entry in widget.controller.trash.items) entry.item];
+    final index = items.indexWhere((entry) => entry.id == item.id);
     try {
-      final background = await _data.openViewer(item);
+      final background = await _data.openViewer(
+        item,
+        items: items,
+        index: index < 0 ? 0 : index,
+        onCurrent: (_) {},
+      );
       widget.onViewerClosed?.call(background);
     } on VaultBridgeException catch (error) {
       widget.onViewerClosed?.call(false);
