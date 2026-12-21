@@ -101,6 +101,7 @@ final class VaultViewerTopBar: UIView {
 
     func updateInfo(_ text: String) {
         infoLabel.text = text
+        infoLabel.isHidden = false
     }
 
     override func layoutSubviews() {

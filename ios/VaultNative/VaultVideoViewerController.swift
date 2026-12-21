@@ -123,8 +123,6 @@ final class VaultVideoViewerController: UIViewController {
         configureActionButton(favoriteButton, symbol: isFavorite ? "star.fill" : "star", action: #selector(favoriteTapped))
         configureActionButton(deleteButton, symbol: "trash", action: #selector(deleteTapped))
         configureActionButton(detailButton, symbol: "info.circle", action: #selector(detailTapped))
-        configureRoundButton(previousGlass, button: previousButton, symbol: "chevron.left", action: #selector(previousTapped))
-        configureRoundButton(nextGlass, button: nextButton, symbol: "chevron.right", action: #selector(nextTapped))
         updateFavoriteButton()
         currentLabel.textColor = UIColor.white.withAlphaComponent(0.78)
         durationLabel.textColor = UIColor.white.withAlphaComponent(0.78)
@@ -149,9 +147,13 @@ final class VaultVideoViewerController: UIViewController {
         actionGlass.contentView.addSubview(deleteButton)
         actionGlass.contentView.addSubview(detailButton)
         view.addSubview(actionGlass)
-        view.addSubview(previousGlass)
-        view.addSubview(nextGlass)
         configureDetailPopup()
+        let leftSwipe = UISwipeGestureRecognizer(target: self, action: #selector(nextTapped))
+        leftSwipe.direction = .left
+        view.addGestureRecognizer(leftSwipe)
+        let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
+        rightSwipe.direction = .right
+        view.addGestureRecognizer(rightSwipe)
 
         previewContainer.backgroundColor = .clear
         previewContainer.layer.cornerRadius = 12
@@ -269,8 +271,6 @@ final class VaultVideoViewerController: UIViewController {
         )
         let buttonSize: CGFloat = 44
         let bottomY = controls.frame.minY - buttonSize - 12
-        previousGlass.frame = CGRect(x: 16, y: bottomY, width: buttonSize, height: buttonSize)
-        nextGlass.frame = CGRect(x: width - buttonSize - 16, y: bottomY, width: buttonSize, height: buttonSize)
         actionGlass.frame = CGRect(x: (width - 184) / 2, y: bottomY - 64, width: 184, height: 52)
         favoriteButton.frame = CGRect(x: 10, y: 6, width: 44, height: 40)
         detailButton.frame = CGRect(x: 70, y: 6, width: 44, height: 40)

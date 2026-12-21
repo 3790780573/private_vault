@@ -110,17 +110,19 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         navigator.alpha = 0
         navigator.isUserInteractionEnabled = false
         navigatorImage.contentMode = .scaleAspectFit
-        navigatorFrame.layer.borderColor = UIColor.white.cgColor
+        navigatorFrame.layer.borderColor = UIColor.yellow.cgColor
         navigatorFrame.layer.borderWidth = 1.5
         navigatorFrame.backgroundColor = .clear
         navigator.contentView.addSubview(navigatorImage)
         navigator.contentView.addSubview(navigatorFrame)
         view.addSubview(navigator)
 
-        configureGlassButton(previousGlass, button: previousButton, symbol: "chevron.left", action: #selector(previousTapped))
-        configureGlassButton(nextGlass, button: nextButton, symbol: "chevron.right", action: #selector(nextTapped))
-        view.addSubview(previousGlass)
-        view.addSubview(nextGlass)
+        let leftSwipe = UISwipeGestureRecognizer(target: self, action: #selector(nextTapped))
+        leftSwipe.direction = .left
+        view.addGestureRecognizer(leftSwipe)
+        let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
+        rightSwipe.direction = .right
+        view.addGestureRecognizer(rightSwipe)
 
         configureBottomCapsule()
         configureDetailPopup()
@@ -145,12 +147,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         navigator.frame = CGRect(x: 12, y: view.safeAreaInsets.top + 70, width: 128, height: 160)
         navigator.layoutIfNeeded()
         updateNavigator()
-        let buttonSize: CGFloat = 44
-        let bottomY = view.bounds.height - view.safeAreaInsets.bottom - buttonSize - 12
-        previousGlass.frame = CGRect(x: 16, y: bottomY, width: buttonSize, height: buttonSize)
-        nextGlass.frame = CGRect(x: view.bounds.width - buttonSize - 16, y: bottomY, width: buttonSize, height: buttonSize)
         let capsuleWidth: CGFloat = 184
         let capsuleHeight: CGFloat = 52
+        let bottomY = view.bounds.height - view.safeAreaInsets.bottom - capsuleHeight - 12
         bottomGlass.frame = CGRect(
             x: (view.bounds.width - capsuleWidth) / 2,
             y: bottomY - capsuleHeight - 10,
