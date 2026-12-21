@@ -16,6 +16,7 @@ class LibraryImportCoordinator {
     BuildContext context,
     LibraryController controller, {
     required VaultImportSource source,
+    bool Function()? isLocked,
   }) async {
     final darkMode = Theme.of(context).brightness == Brightness.dark;
     final preferences = await VaultPreferencesStore().load();
@@ -35,6 +36,14 @@ class LibraryImportCoordinator {
             .firstOrNull;
         if (folder == null) throw StateError('缺少默认文件夹');
         records.add(media.toRecord(folderId: folder.id));
+      }
+      if (isLocked?.call() == true) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('保险库已锁定，导入结果未保存，请解锁后重试')),
+          );
+        }
+        return;
       }
       final ok = controller.addImportedItems(records);
       if (!context.mounted) return;

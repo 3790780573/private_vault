@@ -124,11 +124,13 @@ class _BackupImportPageState extends State<BackupImportPage> {
         recoveryKey: _recovery.text.trim(),
       );
       final controller = widget.controller;
-      final existingHashes = <String>{
-        for (final item in controller.library.items) item.plaintextSha256Hex,
-        for (final entry in controller.trash.items) entry.item.plaintextSha256Hex,
-      };
-      final unique = imported.where((media) => !existingHashes.contains(media.plaintextSha256)).toList();
+      final libraryHashes = {for (final item in controller.library.items) item.plaintextSha256Hex};
+      final trashHashes = {for (final entry in controller.trash.items) entry.item.plaintextSha256Hex};
+      final unique = imported
+          .where((media) => media.restoredToTrash
+              ? !trashHashes.contains(media.plaintextSha256)
+              : !libraryHashes.contains(media.plaintextSha256))
+          .toList();
       final records = <VaultItemRecord>[];
       final trashEntries = <TrashItemRecord>[];
       var restoredFolders = 0;

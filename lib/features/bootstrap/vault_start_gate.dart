@@ -46,6 +46,7 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   Object? _error;
   bool _unlocked = false;
   bool _viewerOpen = false;
+  bool _importInProgress = false;
   bool _onboardingCompleted = false;
   LibraryController? _controller;
   final VaultDataBridge _data = VaultDataBridge();
@@ -81,11 +82,11 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   }
   void _armIdleTimer() {
     _idleTimer?.cancel();
-    if (!_unlocked || _viewerOpen) return;
+    if (!_unlocked || _viewerOpen || _importInProgress) return;
     _idleTimer = Timer(_autoLockAfter, _lockIfIdle);
   }
   void _lockIfIdle() {
-    if (_viewerOpen || VaultRekeyPage.activeCount > 0) return;
+    if (_viewerOpen || _importInProgress || VaultRekeyPage.activeCount > 0) return;
     _lockNow();
   }
   void _onPointerEvent(PointerEvent event) {
@@ -170,7 +171,17 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
       setState(() => _error = error);
     }
   }
-  Future<void> _chooseImport(VaultImportSource source) => _importer.run(context, _controller!, source: source);
+  Future<void> _chooseImport(VaultImportSource source) async {
+    _importInProgress = true;
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    try {
+      await _importer.run(context, _controller!, source: source, isLocked: () => !_unlocked);
+    } finally {
+      _importInProgress = false;
+      _armIdleTimer();
+    }
+  }
   Future<void> _finishOnboarding() async {
     try {
       final store = VaultPreferencesStore();
