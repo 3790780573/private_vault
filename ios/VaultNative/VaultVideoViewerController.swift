@@ -52,6 +52,9 @@ final class VaultVideoViewerController: UIViewController {
     private var playbackEnded = false
     private var playbackSpeed: Float = 1.0
     private var lastNavigatorSecond = -1
+    private let mediaItems: [VaultViewerMediaItem]
+    private var currentIndex: Int
+    private let loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))?
     private var cleaned = false
     private var closedForBackground = false
 
@@ -66,12 +69,18 @@ final class VaultVideoViewerController: UIViewController {
         metadata: VaultViewerMetadata,
         onClose: ((Bool) -> Void)? = nil,
         eventMessenger: FlutterBinaryMessenger? = nil,
-        isFavorite: Bool = false
+        isFavorite: Bool = false,
+        mediaItems: [VaultViewerMediaItem] = [],
+        currentIndex: Int = 0,
+        loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))? = nil
     ) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
         self.isFavorite = isFavorite
+        self.mediaItems = mediaItems
+        self.currentIndex = currentIndex
+        self.loadMedia = loadMedia
         self.eventChannel = eventMessenger.map {
             FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
         }
@@ -630,13 +639,102 @@ final class VaultVideoViewerController: UIViewController {
     }
 
     @objc private func previousTapped() {
-        eventChannel?.invokeMethod("previous", arguments: nil)
-        closeAndCleanup(background: false)
+        move(by: -1)
     }
 
     @objc private func nextTapped() {
-        eventChannel?.invokeMethod("next", arguments: nil)
-        closeAndCleanup(background: false)
+        move(by: 1)
+    }
+
+    private func move(by delta: Int) {
+        guard let loadMedia, !mediaItems.isEmpty else { return }
+        let target = currentIndex + delta
+        guard target >= 0, target < mediaItems.count else {
+            bounce()
+            return
+        }
+        do {
+            let media = mediaItems[target]
+            let (url, meta) = try loadMedia(media)
+            let oldURL = fileURL
+            player.pause()
+            if let token = timeObserver {
+                player.removeTimeObserver(token)
+                timeObserver = nil
+            }
+            if let token = endObserver {
+                NotificationCenter.default.removeObserver(token)
+                endObserver = nil
+            }
+            statusObservation?.invalidate()
+            timeControlObservation?.invalidate()
+            imageGenerator?.cancelAllCGImageGeneration()
+            imageGenerator = nil
+            fileURL = url
+            metadata = meta
+            currentIndex = target
+            isFavorite = media.isFavorite
+            didAutoplay = false
+            playbackEnded = false
+            totalSeconds = 0
+            currentLabel.text = "0:00"
+            durationLabel.text = "0:00"
+            scrubber.value = 0
+            loadingView.startAnimating()
+            errorLabel.isHidden = true
+            navigatorImage.image = nil
+            navigator.alpha = 0
+            let item = AVPlayerItem(url: url)
+            player.replaceCurrentItem(with: item)
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 360, height: 360)
+            imageGenerator = generator
+            statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+                DispatchQueue.main.async { self?.handleStatus(item.status) }
+            }
+            timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.handleTimeControlStatus() }
+            }
+            timeObserver = player.addPeriodicTimeObserver(
+                forInterval: CMTime(seconds: 0.25, preferredTimescale: 600),
+                queue: .main
+            ) { [weak self] time in
+                self?.handleTime(time)
+            }
+            endObserver = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime,
+                object: item,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self = self else { return }
+                self.playbackEnded = true
+                self.player.pause()
+                self.player.seek(to: .zero)
+                self.scrubber.value = 0
+                self.currentLabel.text = "0:00"
+                self.updatePlayButton()
+                self.revealControls()
+            }
+            updateFavoriteButton()
+            detailDateLabel.text = metadata.dateLabel
+            detailMetaLabel.text = metadata.infoText(width: 0, height: 0)
+            topBar.updateInfo(metadata.infoText())
+            eventChannel?.invokeMethod("current", arguments: media.id)
+            try? FileManager.default.removeItem(at: oldURL)
+        } catch {
+            bounce()
+        }
+    }
+
+    private func bounce() {
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) {
+            self.view.transform = CGAffineTransform(translationX: 16, y: 0)
+        } completion: { _ in
+            UIView.animate(withDuration: 0.16, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.4, options: []) {
+                self.view.transform = .identity
+            }
+        }
     }
 
     private func configureActionButton(_ button: UIButton, symbol: String, action: Selector) {

@@ -114,6 +114,34 @@ final class VaultDataChannel {
         let rawItems = args["items"] as? [[String: Any]] ?? []
         let mediaItems = rawItems.compactMap { Self.parseMediaItem($0) }
         let currentIndex = (args["index"] as? NSNumber)?.intValue ?? 0
+        let loadMedia: (VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata) = { item in
+            guard let fileId = VaultImportCoordinator.fileId(forItemId: item.id),
+                  let sha = Self.hexData(item.shaHex) else {
+                throw VaultViewerFailure.badArguments
+            }
+            let nameExtension = (item.displayName as NSString).pathExtension
+            let preferred = nameExtension.isEmpty
+                ? (UTType(item.uti)?.preferredFilenameExtension ?? "")
+                : nameExtension
+            let url = try self.files.decryptToTemporary(
+                blobId: item.blobId,
+                dek: material.dek,
+                vaultId: material.vaultId,
+                expectedFileId: fileId,
+                expectedKeyEpoch: item.epoch,
+                expectedPlaintextSHA256: sha,
+                fileExtension: preferred
+            )
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+            let meta = VaultViewerMetadata(
+                displayName: item.displayName,
+                uti: item.uti,
+                sizeBytes: size > 0 ? size : nil,
+                importedAtUtcMs: nil
+            )
+            return (url, meta)
+        }
         let viewer: UIViewController
         if category == "video" {
             viewer = VaultVideoViewerController(
@@ -121,7 +149,10 @@ final class VaultDataChannel {
                 metadata: metadata,
                 onClose: { background in result(background) },
                 eventMessenger: messenger,
-                isFavorite: isFavorite
+                isFavorite: isFavorite,
+                mediaItems: mediaItems,
+                currentIndex: currentIndex,
+                loadMedia: loadMedia
             )
         } else if category == "photo" {
             viewer = VaultImageViewerController(
@@ -132,34 +163,7 @@ final class VaultDataChannel {
                 isFavorite: isFavorite,
                 mediaItems: mediaItems,
                 currentIndex: currentIndex,
-                loadMedia: { item in
-                    guard let fileId = VaultImportCoordinator.fileId(forItemId: item.id),
-                          let sha = Self.hexData(item.shaHex) else {
-                        throw VaultViewerFailure.badArguments
-                    }
-                    let nameExtension = (item.displayName as NSString).pathExtension
-                    let preferred = nameExtension.isEmpty
-                        ? (UTType(item.uti)?.preferredFilenameExtension ?? "")
-                        : nameExtension
-                    let url = try self.files.decryptToTemporary(
-                        blobId: item.blobId,
-                        dek: material.dek,
-                        vaultId: material.vaultId,
-                        expectedFileId: fileId,
-                        expectedKeyEpoch: item.epoch,
-                        expectedPlaintextSHA256: sha,
-                        fileExtension: preferred
-                    )
-                    let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-                    let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-                    let meta = VaultViewerMetadata(
-                        displayName: item.displayName,
-                        uti: item.uti,
-                        sizeBytes: size > 0 ? size : nil,
-                        importedAtUtcMs: nil
-                    )
-                    return (url, meta)
-                }
+                loadMedia: loadMedia
             )
         } else if category == "file" {
             let type = UTType(uti)
