@@ -15,6 +15,7 @@ class VaultDataBridge {
   static void Function()? _onNext;
   static void Function()? _onDelete;
   static void Function()? _onFavorite;
+  static void Function(String itemId)? _onCurrent;
 
   Future<dynamic> _handleEvent(MethodCall call) async {
     switch (call.method) {
@@ -26,6 +27,8 @@ class VaultDataBridge {
         _onDelete?.call();
       case 'favorite':
         _onFavorite?.call();
+      case 'current':
+        if (call.arguments is String) _onCurrent?.call(call.arguments as String);
     }
     return null;
   }
@@ -56,11 +59,15 @@ class VaultDataBridge {
     void Function()? onNext,
     void Function()? onDelete,
     void Function()? onFavorite,
+    void Function(String itemId)? onCurrent,
+    List<VaultItemRecord>? items,
+    int index = 0,
   }) async {
     _onPrevious = onPrevious;
     _onNext = onNext;
     _onDelete = onDelete;
     _onFavorite = onFavorite;
+    _onCurrent = onCurrent;
     try {
       final value = await _invoke<Object?>('viewer.open', {
         'itemId': item.id,
@@ -73,6 +80,20 @@ class VaultDataBridge {
         'sizeBytes': item.sizeBytes,
         'importedAtUtcMs': item.importedAtUtcMs,
         'isFavorite': item.isFavorite,
+        'items': items == null ? null : [
+          for (final entry in items)
+            {
+              'id': entry.id,
+              'blobId': entry.blobId,
+              'uti': entry.uti,
+              'sha256': entry.plaintextSha256Hex,
+              'keyEpoch': entry.keyEpoch,
+              'displayName': entry.displayName,
+              'category': entry.category.wire,
+              'isFavorite': entry.isFavorite,
+            },
+        ],
+        'index': index,
       });
       return value == true;
     } finally {
@@ -80,6 +101,7 @@ class VaultDataBridge {
       _onNext = null;
       _onDelete = null;
       _onFavorite = null;
+      _onCurrent = null;
     }
   }
 

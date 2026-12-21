@@ -131,24 +131,31 @@ class _LibraryPageState extends State<LibraryPage> {
     widget.onViewerOpened?.call();
     var closedInBackground = false;
     VaultItemRecord? pendingItem;
+    final items = controller.visibleItems;
+    final currentIndex = items.indexWhere((entry) => entry.id == item.id);
+    var currentItem = item;
     try {
       closedInBackground = await (dataBridge ?? VaultDataBridge()).openViewer(
         item,
+        items: items,
+        index: currentIndex < 0 ? 0 : currentIndex,
         onPrevious: () {
-          final items = controller.visibleItems;
           final index = items.indexWhere((entry) => entry.id == item.id);
           if (index > 0) pendingItem = items[index - 1];
         },
         onNext: () {
-          final items = controller.visibleItems;
           final index = items.indexWhere((entry) => entry.id == item.id);
           if (index >= 0 && index < items.length - 1) pendingItem = items[index + 1];
         },
+        onCurrent: (itemId) {
+          final index = items.indexWhere((entry) => entry.id == itemId);
+          if (index >= 0) currentItem = items[index];
+        },
         onDelete: () {
-          controller.deleteItem(itemId: item.id, nowMs: DateTime.now().millisecondsSinceEpoch);
+          controller.deleteItem(itemId: currentItem.id, nowMs: DateTime.now().millisecondsSinceEpoch);
         },
         onFavorite: () {
-          controller.toggleFavorite(item.id);
+          controller.toggleFavorite(currentItem.id);
         },
       );
     } on VaultBridgeException catch (error) {

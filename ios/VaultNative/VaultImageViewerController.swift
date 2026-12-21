@@ -2,8 +2,8 @@ import Flutter
 import UIKit
 
 final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
-    private let fileURL: URL
-    private let metadata: VaultViewerMetadata
+    private var fileURL: URL
+    private var metadata: VaultViewerMetadata
     private let onClose: ((Bool) -> Void)?
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
@@ -26,6 +26,9 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     private var pixelWidth = 0
     private var pixelHeight = 0
     private var isFavorite: Bool
+    private let mediaItems: [VaultViewerMediaItem]
+    private var currentIndex: Int
+    private let loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))?
     private var observers: [NSObjectProtocol] = []
     private var cleaned = false
     private var closedForBackground = false
@@ -40,12 +43,18 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         metadata: VaultViewerMetadata,
         onClose: ((Bool) -> Void)? = nil,
         eventMessenger: FlutterBinaryMessenger? = nil,
-        isFavorite: Bool = false
+        isFavorite: Bool = false,
+        mediaItems: [VaultViewerMediaItem] = [],
+        currentIndex: Int = 0,
+        loadMedia: ((VaultViewerMediaItem) throws -> (URL, VaultViewerMetadata))? = nil
     ) {
         self.fileURL = fileURL
         self.metadata = metadata
         self.onClose = onClose
         self.isFavorite = isFavorite
+        self.mediaItems = mediaItems
+        self.currentIndex = currentIndex
+        self.loadMedia = loadMedia
         self.eventChannel = eventMessenger.map {
             FlutterMethodChannel(name: "private_vault/viewer_events", binaryMessenger: $0)
         }
@@ -247,13 +256,63 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     }
 
     @objc private func previousTapped() {
-        eventChannel?.invokeMethod("previous", arguments: nil)
-        closeAndCleanup(background: false)
+        move(by: -1)
     }
 
     @objc private func nextTapped() {
-        eventChannel?.invokeMethod("next", arguments: nil)
-        closeAndCleanup(background: false)
+        move(by: 1)
+    }
+
+    private func move(by delta: Int) {
+        guard let loadMedia, !mediaItems.isEmpty else { return }
+        let target = currentIndex + delta
+        guard target >= 0, target < mediaItems.count else {
+            bounce()
+            return
+        }
+        do {
+            let media = mediaItems[target]
+            let (url, meta) = try loadMedia(media)
+            let oldURL = fileURL
+            fileURL = url
+            metadata = meta
+            currentIndex = target
+            isFavorite = media.isFavorite
+            imageView.image = UIImage(contentsOfFile: url.path)
+            scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
+            updateImageInfo()
+            updateFavoriteButton()
+            detailDateLabel.text = meta.dateLabel
+            detailMetaLabel.text = meta.infoText(width: pixelWidth, height: pixelHeight)
+            eventChannel?.invokeMethod("current", arguments: media.id)
+            try? FileManager.default.removeItem(at: oldURL)
+        } catch {
+            bounce()
+        }
+    }
+
+    private func bounce() {
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) {
+            self.view.transform = CGAffineTransform(translationX: 16, y: 0)
+        } completion: { _ in
+            UIView.animate(withDuration: 0.16, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0.4, options: []) {
+                self.view.transform = .identity
+            }
+        }
+    }
+
+    private func updateImageInfo() {
+        guard let image = imageView.image else { return }
+        if let cgImage = image.cgImage {
+            pixelWidth = cgImage.width
+            pixelHeight = cgImage.height
+            topBar.updateInfo(metadata.infoText(width: cgImage.width, height: cgImage.height))
+        } else if image.size.width > 0, image.size.height > 0 {
+            let scale = image.scale
+            pixelWidth = Int((image.size.width * scale).rounded())
+            pixelHeight = Int((image.size.height * scale).rounded())
+            topBar.updateInfo(metadata.infoText(width: pixelWidth, height: pixelHeight))
+        }
     }
 
     @objc private func favoriteTapped() {

@@ -3,6 +3,16 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 private enum VaultViewerFailure: Error { case badArguments, unsupported, noPresenter }
+struct VaultViewerMediaItem {
+    let id: String
+    let blobId: String
+    let uti: String
+    let shaHex: String
+    let epoch: UInt32
+    let displayName: String
+    let category: String
+    let isFavorite: Bool
+}
 final class VaultDataChannel {
     private static var shared: VaultDataChannel?
     private let channel: FlutterMethodChannel
@@ -101,6 +111,9 @@ final class VaultDataChannel {
             importedAtUtcMs: (args["importedAtUtcMs"] as? NSNumber)?.int64Value
         )
         let isFavorite = (args["isFavorite"] as? NSNumber)?.boolValue ?? false
+        let rawItems = args["items"] as? [[String: Any]] ?? []
+        let mediaItems = rawItems.compactMap { Self.parseMediaItem($0) }
+        let currentIndex = (args["index"] as? NSNumber)?.intValue ?? 0
         let viewer: UIViewController
         if category == "video" {
             viewer = VaultVideoViewerController(
@@ -116,7 +129,37 @@ final class VaultDataChannel {
                 metadata: metadata,
                 onClose: { background in result(background) },
                 eventMessenger: messenger,
-                isFavorite: isFavorite
+                isFavorite: isFavorite,
+                mediaItems: mediaItems,
+                currentIndex: currentIndex,
+                loadMedia: { item in
+                    guard let fileId = VaultImportCoordinator.fileId(forItemId: item.id),
+                          let sha = Self.hexData(item.shaHex) else {
+                        throw VaultViewerFailure.badArguments
+                    }
+                    let nameExtension = (item.displayName as NSString).pathExtension
+                    let preferred = nameExtension.isEmpty
+                        ? (UTType(item.uti)?.preferredFilenameExtension ?? "")
+                        : nameExtension
+                    let url = try self.files.decryptToTemporary(
+                        blobId: item.blobId,
+                        dek: material.dek,
+                        vaultId: material.vaultId,
+                        expectedFileId: fileId,
+                        expectedKeyEpoch: item.epoch,
+                        expectedPlaintextSHA256: sha,
+                        fileExtension: preferred
+                    )
+                    let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+                    let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+                    let meta = VaultViewerMetadata(
+                        displayName: item.displayName,
+                        uti: item.uti,
+                        sizeBytes: size > 0 ? size : nil,
+                        importedAtUtcMs: nil
+                    )
+                    return (url, meta)
+                }
             )
         } else if category == "file" {
             let type = UTType(uti)
@@ -154,6 +197,28 @@ final class VaultDataChannel {
             index = next
         }
         return data
+    }
+
+    private static func parseMediaItem(_ raw: [String: Any]) -> VaultViewerMediaItem? {
+        guard let id = raw["id"] as? String,
+              let blobId = raw["blobId"] as? String,
+              let uti = raw["uti"] as? String,
+              let shaHex = raw["sha256"] as? String,
+              let epoch = raw["keyEpoch"] as? NSNumber,
+              let displayName = raw["displayName"] as? String,
+              let category = raw["category"] as? String else {
+            return nil
+        }
+        return VaultViewerMediaItem(
+            id: id,
+            blobId: blobId,
+            uti: uti,
+            shaHex: shaHex,
+            epoch: epoch.uint32Value,
+            displayName: displayName,
+            category: category,
+            isFavorite: raw["isFavorite"] as? Bool ?? false
+        )
     }
     private func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
