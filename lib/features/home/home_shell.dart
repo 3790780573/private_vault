@@ -53,14 +53,19 @@ class _HomeShellState extends State<HomeShell> {
   void _onBackup() {
     final backup = widget.backup;
     final latest = backup?.latest;
-    if (!mounted || backup == null || latest == null || backup.busy || !_notified.add(latest.path)) return;
+    if (!mounted || backup == null || backup.busy) return;
+    final timeout = backup.reminderDue;
+    final key = timeout ? 'backup-timeout' : latest?.path;
+    if (key == null || !_notified.add(key)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await showVaultDialog<void>(
         context: context,
         builder: (dialogContext) => VaultGlassDialog(
           title: Text('请导出加密备份', style: Theme.of(dialogContext).textTheme.titleLarge),
-          content: const Text('签名即将到期，已在应用沙盒生成加密备份。请前往“设置 → 导出加密备份”，用系统选择器保存到安全位置。只放在沙盒仍可能随应用一起丢失。'),
+          content: Text(timeout
+              ? '距上次备份已超过 7 天，建议前往“设置 → 导出加密备份”保存到安全位置。'
+              : '签名即将到期，已在应用沙盒生成加密备份。请前往“设置 → 导出加密备份”，用系统选择器保存到安全位置。只放在沙盒仍可能随应用一起丢失。'),
           actions: [
             VaultGlassButton(
               onPressed: () => Navigator.pop(dialogContext),

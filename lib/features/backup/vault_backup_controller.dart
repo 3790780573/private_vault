@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../core/vault_backup_bridge.dart';
 import '../../core/vault_bridge.dart';
+import '../../core/vault_preferences_store.dart';
 
 class VaultBackupController extends ChangeNotifier {
   VaultBackupController({required VaultBridge auth, VaultBackupBridge? backup})
@@ -13,11 +14,13 @@ class VaultBackupController extends ChangeNotifier {
   bool _evaluated = false;
   String? _error;
   VaultBackupCreation? _latest;
+  bool _reminderDue = false;
 
   bool get busy => _busy;
   String? get error => _error;
   VaultBackupCreation? get latest => _latest;
   String? get backupPath => _latest?.path;
+  bool get reminderDue => _reminderDue;
 
   Future<void> onUnlocked() async {
     if (_evaluated) return;
@@ -25,6 +28,13 @@ class VaultBackupController extends ChangeNotifier {
       final snapshot = await _auth.signatureSnapshot();
       _evaluated = true;
       final expiry = snapshot.expiresAtUtcMs;
+      final preferences = await VaultPreferencesStore().load();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (preferences.lastBackupAtUtcMs > 0 &&
+          now - preferences.lastBackupAtUtcMs > const Duration(days: 7).inMilliseconds) {
+        _reminderDue = true;
+        notifyListeners();
+      }
       if (expiry == null) return;
       final remaining = expiry - DateTime.now().millisecondsSinceEpoch;
       if (remaining <= const Duration(hours: 27).inMilliseconds) {
@@ -43,6 +53,12 @@ class VaultBackupController extends ChangeNotifier {
     notifyListeners();
     try {
       _latest = await _backup.createBackup();
+      try {
+        final store = VaultPreferencesStore();
+        final current = await store.load();
+        await store.save(current.copyWith(lastBackupAtUtcMs: DateTime.now().millisecondsSinceEpoch));
+      } catch (_) {}
+      _reminderDue = false;
       return true;
     } on VaultBridgeException catch (error) {
       _error = error.code == 'not_unlocked' ? '保险库已锁定，请重新解锁' : '生成加密备份失败';

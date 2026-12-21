@@ -528,6 +528,7 @@ class VaultPreferences {
     this.deleteOriginalsAfterImport = false,
     this.libraryLayout = LibraryLayout.grid,
     this.onboardingCompleted = false,
+    this.lastBackupAtUtcMs = 0,
   });
 
   final UnlockMethod unlockMethod;
@@ -538,6 +539,7 @@ class VaultPreferences {
   final bool deleteOriginalsAfterImport;
   final LibraryLayout libraryLayout;
   final bool onboardingCompleted;
+  final int lastBackupAtUtcMs;
 
   VaultPreferences copyWith({
     UnlockMethod? unlockMethod,
@@ -548,6 +550,7 @@ class VaultPreferences {
     bool? deleteOriginalsAfterImport,
     LibraryLayout? libraryLayout,
     bool? onboardingCompleted,
+    int? lastBackupAtUtcMs,
   }) {
     return VaultPreferences(
       unlockMethod: unlockMethod ?? this.unlockMethod,
@@ -561,6 +564,7 @@ class VaultPreferences {
           deleteOriginalsAfterImport ?? this.deleteOriginalsAfterImport,
       libraryLayout: libraryLayout ?? this.libraryLayout,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      lastBackupAtUtcMs: lastBackupAtUtcMs ?? this.lastBackupAtUtcMs,
     );
   }
 
@@ -573,6 +577,7 @@ class VaultPreferences {
     'delete_originals_after_import': deleteOriginalsAfterImport,
     'library_layout': libraryLayout.wire,
     'onboarding_completed': onboardingCompleted,
+    'last_backup_at_ms': lastBackupAtUtcMs,
   };
 
   factory VaultPreferences.fromJson(Map<String, Object?> json) {
@@ -593,6 +598,9 @@ class VaultPreferences {
           ? LibraryLayout.grid
           : LibraryLayout.fromWire(json['library_layout']),
       onboardingCompleted: json['onboarding_completed'] == true,
+      lastBackupAtUtcMs: json['last_backup_at_ms'] is num
+          ? (json['last_backup_at_ms'] as num).toInt()
+          : 0,
     );
   }
 }
