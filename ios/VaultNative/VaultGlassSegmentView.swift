@@ -29,7 +29,7 @@ final class VaultGlassSegmentView: NSObject, FlutterPlatformView {
         }
         let control = UISegmentedControl(items: items.isEmpty ? [" "] : items)
         control.selectedSegmentIndex = selected
-        control.apportionsSegmentWidthsByContent = false
+        control.apportionsSegmentWidthsByContent = true
         self.control = control
         super.init()
         control.addTarget(self, action: #selector(valueChanged), for: .valueChanged)
