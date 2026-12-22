@@ -4,7 +4,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-unsigned-${{ github.ref }}
+  group: ios-unsigned-${{ github.run_id }}
   cancel-in-progress: true
 jobs:
   build:
