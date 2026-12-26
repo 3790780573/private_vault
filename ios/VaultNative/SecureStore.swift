@@ -3,6 +3,7 @@ import Security
 
 enum VaultKeychain {
     private static let service = "private_vault.security"
+    private static let accessible = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
     private static func baseQuery(account: String) -> [String: Any] {
         [
@@ -16,22 +17,32 @@ enum VaultKeychain {
         guard !account.isEmpty else {
             throw VaultSecurityError.invalidParameters
         }
-        var query = baseQuery(account: account)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var lastStatus: OSStatus = errSecItemNotFound
+        for attempt in 0..<3 {
+            var query = baseQuery(account: account)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
 
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound {
-            return nil
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            if status == errSecItemNotFound {
+                return nil
+            }
+            if status == errSecSuccess {
+                guard let data = item as? Data else {
+                    throw VaultSecurityError.keychain(errSecDecode)
+                }
+                return data
+            }
+            lastStatus = status
+            if status == errSecInteractionNotAllowed || status == errSecNotAvailable {
+                let delayMs = 100 * (1 << attempt)
+                Thread.sleep(forTimeInterval: Double(delayMs) / 1000.0)
+                continue
+            }
+            break
         }
-        guard status == errSecSuccess else {
-            throw VaultSecurityError.keychain(status)
-        }
-        guard let data = item as? Data else {
-            throw VaultSecurityError.keychain(errSecDecode)
-        }
-        return data
+        throw VaultSecurityError.keychain(lastStatus)
     }
 
     static func set(_ data: Data, account: String) throws {
@@ -39,7 +50,10 @@ enum VaultKeychain {
             throw VaultSecurityError.invalidParameters
         }
         let query = baseQuery(account: account)
-        let updates: [String: Any] = [kSecValueData as String: data]
+        let updates: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: accessible
+        ]
         let updateStatus = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
         if updateStatus == errSecSuccess {
             return
@@ -56,7 +70,7 @@ enum VaultKeychain {
 
         var attributes = query
         attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        attributes[kSecAttrAccessible as String] = accessible
         let addStatus = SecItemAdd(attributes as CFDictionary, nil)
         guard addStatus == errSecSuccess else {
             throw VaultSecurityError.keychain(addStatus)
