@@ -35,7 +35,8 @@ enum VaultKeychain {
                 return data
             }
             lastStatus = status
-            if status == errSecInteractionNotAllowed || status == errSecNotAvailable || status == errSecAuthFailed {
+            print("[VaultKeychain] read failed account=\(account) status=\(status) attempt=\(attempt + 1)")
+            if status == errSecInteractionNotAllowed || status == errSecNotAvailable || status == errSecAuthFailed || status == errSecMissingEntitlement {
                 print("[VaultKeychain] read retry account=\(account) status=\(status)")
                 let delayMs = 100 * (1 << attempt)
                 Thread.sleep(forTimeInterval: Double(delayMs) / 1000.0)

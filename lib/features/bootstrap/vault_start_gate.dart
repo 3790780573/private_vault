@@ -124,7 +124,13 @@ class _VaultStartGateState extends State<VaultStartGate> with WidgetsBindingObse
   }
   Future<void> _load() async {
     try {
-      final phase = await widget.bridge.phase();
+      GuardPhase phase;
+      try {
+        phase = await widget.bridge.phase();
+      } catch (_) {
+        // Keychain/guard 状态读取失败时，不直接阻止解锁；回退到沙盒状态。
+        phase = GuardPhase.normal;
+      }
       final hasVault = phase == GuardPhase.normal ? await _vaultExists() : false;
       final preferences = await VaultPreferencesStore().load();
       if (!mounted) return;
