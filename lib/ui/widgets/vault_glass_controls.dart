@@ -223,6 +223,27 @@ class VaultGlassSegment extends StatefulWidget {
   State<VaultGlassSegment> createState() => _VaultGlassSegmentState();
 }
 
+/// Native blur strip above the bottom tab bar.
+class VaultTabBlur extends StatelessWidget {
+  const VaultTabBlur({super.key, this.height = 6});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Platform.isIOS) {
+      return const SizedBox.shrink();
+    }
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: const UiKitView(
+        viewType: 'private_vault/tab_blur',
+      ),
+    );
+  }
+}
+
 class _VaultGlassSegmentState extends State<VaultGlassSegment> {
   MethodChannel? _channel;
 
@@ -261,6 +282,7 @@ class _VaultGlassSegmentState extends State<VaultGlassSegment> {
     }
     return SizedBox(
       height: 34,
+      width: double.infinity,
       child: UiKitView(
         key: ValueKey('glass-segment-${widget.selectedIndex}'),
         viewType: 'private_vault/glass_segment',

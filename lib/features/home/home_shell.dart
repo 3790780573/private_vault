@@ -94,37 +94,43 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-        child: Transform.translate(
-          offset: const Offset(0, 12),
-          child: GlassTabBar(
-          tabs: const [
-            GlassTab(
-              label: '库',
-              symbol: 'square.grid.2x2',
-              selectedSymbol: 'square.grid.2x2.fill',
-              icon: Icons.photo_library_outlined,
-              selectedIcon: Icons.photo_library_rounded,
-            ),
-            GlassTab(
-              label: '回收站',
-              symbol: 'trash',
-              selectedSymbol: 'trash.fill',
-              icon: Icons.delete_outline_rounded,
-              selectedIcon: Icons.delete_rounded,
-            ),
-            GlassTab(
-              label: '设置',
-              symbol: 'gearshape',
-              selectedSymbol: 'gearshape.fill',
-              icon: Icons.settings_outlined,
-              selectedIcon: Icons.settings_rounded,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const VaultTabBlur(height: 6),
+            Transform.translate(
+              offset: const Offset(0, 12),
+              child: GlassTabBar(
+                tabs: const [
+                  GlassTab(
+                    label: '库',
+                    symbol: 'square.grid.2x2',
+                    selectedSymbol: 'square.grid.2x2.fill',
+                    icon: Icons.photo_library_outlined,
+                    selectedIcon: Icons.photo_library_rounded,
+                  ),
+                  GlassTab(
+                    label: '回收站',
+                    symbol: 'trash',
+                    selectedSymbol: 'trash.fill',
+                    icon: Icons.delete_outline_rounded,
+                    selectedIcon: Icons.delete_rounded,
+                  ),
+                  GlassTab(
+                    label: '设置',
+                    symbol: 'gearshape',
+                    selectedSymbol: 'gearshape.fill',
+                    icon: Icons.settings_outlined,
+                    selectedIcon: Icons.settings_rounded,
+                  ),
+                ],
+                selected: _index,
+                onSelected: _selectTab,
+                tint: scheme.primary,
+                brightness: Theme.of(context).brightness,
+              ),
             ),
           ],
-          selected: _index,
-          onSelected: _selectTab,
-          tint: scheme.primary,
-          brightness: Theme.of(context).brightness,
-          ),
         ),
       ),
     );

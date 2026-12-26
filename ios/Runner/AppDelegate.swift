@@ -45,6 +45,12 @@ import UIKit
         if let registrar = self.registrar(forPlugin: "VaultContextMenu") {
             contextMenu = VaultContextMenuController(messenger: registrar.messenger())
         }
+        if let registrar = self.registrar(forPlugin: "VaultTabBlur") {
+            registrar.register(
+                VaultTabBlurFactory(),
+                withId: "private_vault/tab_blur"
+            )
+        }
         if let base = try? FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
