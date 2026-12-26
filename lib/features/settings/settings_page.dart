@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:settings_ui_plus/settings_ui_plus.dart';
 import '../../core/vault_blob_bridge.dart';
 import '../../core/vault_bridge.dart';
 import '../../core/vault_preferences_store.dart';
@@ -259,127 +260,119 @@ class _SettingsPageState extends State<SettingsPage> {
     return '剩余 ${minutes ~/ 1440}天${(minutes % 1440) ~/ 60}小时${minutes % 60}分钟$tail';
   }
 
-  Widget _header(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 18, 14, 7),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-      ),
-    );
-  }
-
-  Widget _tile(String id, String title, {String? subtitle, IconData? icon, VoidCallback? onTap}) {
-    final active = onTap != null || widget.onTapItem != null;
-    return ListTile(
-      leading: icon == null ? null : Icon(icon, size: 22),
-      title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      trailing: active ? const Icon(Icons.chevron_right_rounded, size: 20) : null,
-      onTap: onTap ?? (widget.onTapItem == null ? null : () => widget.onTapItem!(id)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget group(List<Widget> rows) {
-      return VaultGlassSurface(
-        kind: 'card',
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              Divider(height: 1, indent: 56, endIndent: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(24)),
-            VaultPressScale(child: rows[i]),
+    return SettingsList(
+      sections: [
+        SettingsSection(
+          title: const Text('安全与解锁'),
+          tiles: [
+            SettingsTile(
+              title: const Text('修改主密码'),
+              leading: const Icon(Icons.password_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _openRekey(context),
+            ),
+            SettingsTile(
+              title: const Text('解锁方式与密码'),
+              leading: const Icon(Icons.lock_outline_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _openRekey(context),
+            ),
+            SettingsTile(
+              title: const Text('恢复密钥'),
+              leading: const Icon(Icons.key_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _openRekey(context),
+            ),
           ],
-        ]),
-      );
-    }
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 120),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
-            child: Text('设置', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700)),
-          ),
-          _header('安全与解锁'),
-          group([
-            _tile('change_master_password', '修改主密码', icon: Icons.password_rounded, onTap: () => _openRekey(context)),
-            _tile('unlock_credentials', '解锁方式与密码', icon: Icons.lock_outline_rounded, onTap: () => _openRekey(context)),
-            _tile('recovery_key', '恢复密钥', icon: Icons.key_rounded, onTap: () => _openRekey(context)),
-          ]),
-          _header('导入与回收站'),
-          group([
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined, size: 22),
-              title: const Text('导入成功后自动删除相册原件'),
-              subtitle: Text(_settings.deleteOriginalsAfterImport ? '已开启，立即生效' : '未开启，保留相册原件'),
-              trailing: VaultGlassSwitch(
-                label: '导入成功后自动删除相册原件',
-                value: _settings.deleteOriginalsAfterImport,
-                onChanged: (value) => _saveSettings(_settings.copyWith(deleteOriginalsAfterImport: value)),
-              ),
-            ),
-            _tile('trash_retention', '回收站保留天数', subtitle: _retentionLabel(_retention), icon: Icons.delete_outline_rounded, onTap: _pickRetention),
-          ]),
-          _header('隐私与显示'),
-          group([
-            ListTile(
-              leading: const Icon(Icons.screenshot_monitor_outlined, size: 22),
-              title: const Text('截屏提示'),
-              subtitle: const Text('检测到截屏或录屏时提醒'),
-              trailing: VaultGlassSwitch(
-                label: '截屏提示',
-                value: _settings.screenshotNoticeEnabled,
-                onChanged: (value) => _saveSettings(_settings.copyWith(screenshotNoticeEnabled: value)),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.blur_on_rounded, size: 22),
-              title: const Text('切后台模糊'),
-              subtitle: const Text('离开相匣时遮盖内容'),
-              trailing: VaultGlassSwitch(
-                label: '切后台模糊',
-                value: _settings.backgroundPrivacyCoverEnabled,
-                onChanged: (value) => _saveSettings(_settings.copyWith(backgroundPrivacyCoverEnabled: value)),
-              ),
-            ),
-            _tile('appearance', '外观', subtitle: _appearanceLabel(_settings.appearance), icon: Icons.brightness_6_outlined, onTap: _pickAppearance),
-            _tile('layout', '排版', subtitle: _layoutLabel(_settings.libraryLayout), icon: Icons.grid_view_rounded, onTap: _pickLayout),
-          ]),
-          _header('关于与维护'),
-          group([
-            _tile('signature', '签名剩余时间', subtitle: _signatureLabel, icon: Icons.verified_user_outlined),
-            _tile('backup_export', '导出加密备份', icon: Icons.ios_share_rounded,
-              onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge)))),
-            _tile('backup_import', '从备份导入', icon: Icons.settings_backup_restore_rounded,
-              onTap: () => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupImportPage(controller: widget.controller)))),
-            _tile('about', '关于相匣', icon: Icons.info_outline_rounded, onTap: _showAbout),
-          ]),
-          const SizedBox(height: 2),
-          Center(
-            child: TextButton(
-              onPressed: _wiping ? null : _wipeAll,
-              style: TextButton.styleFrom(
-                foregroundColor: scheme.error,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                minimumSize: const Size(44, 44),
-                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-              ),
-              child: const Text('清空所有数据'),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
         ),
-      ),
+        SettingsSection(
+          title: const Text('导入与回收站'),
+          tiles: [
+            SettingsTile.switchTile(
+              title: const Text('导入成功后自动删除相册原件'),
+              leading: const Icon(Icons.photo_library_outlined),
+              initialValue: _settings.deleteOriginalsAfterImport,
+              onToggle: (value) => _saveSettings(_settings.copyWith(deleteOriginalsAfterImport: value)),
+            ),
+            SettingsTile(
+              title: const Text('回收站保留天数'),
+              leading: const Icon(Icons.delete_outline_rounded),
+              value: Text(_retentionLabel(_retention)),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _pickRetention(),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('隐私与显示'),
+          tiles: [
+            SettingsTile.switchTile(
+              title: const Text('截屏提示'),
+              leading: const Icon(Icons.screenshot_monitor_outlined),
+              initialValue: _settings.screenshotNoticeEnabled,
+              onToggle: (value) => _saveSettings(_settings.copyWith(screenshotNoticeEnabled: value)),
+            ),
+            SettingsTile.switchTile(
+              title: const Text('切后台模糊'),
+              leading: const Icon(Icons.blur_on_rounded),
+              initialValue: _settings.backgroundPrivacyCoverEnabled,
+              onToggle: (value) => _saveSettings(_settings.copyWith(backgroundPrivacyCoverEnabled: value)),
+            ),
+            SettingsTile(
+              title: const Text('外观'),
+              leading: const Icon(Icons.brightness_6_outlined),
+              value: Text(_appearanceLabel(_settings.appearance)),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _pickAppearance(),
+            ),
+            SettingsTile(
+              title: const Text('排版'),
+              leading: const Icon(Icons.grid_view_rounded),
+              value: Text(_layoutLabel(_settings.libraryLayout)),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _pickLayout(),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('关于与维护'),
+          tiles: [
+            SettingsTile(
+              title: const Text('签名剩余时间'),
+              leading: const Icon(Icons.verified_user_outlined),
+              value: Text(_signatureLabel),
+            ),
+            SettingsTile(
+              title: const Text('导出加密备份'),
+              leading: const Icon(Icons.ios_share_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupCenterPage(bridge: widget.bridge))),
+            ),
+            SettingsTile(
+              title: const Text('从备份导入'),
+              leading: const Icon(Icons.settings_backup_restore_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => Navigator.of(context).push(VaultSpringPageRoute(builder: (_) => BackupImportPage(controller: widget.controller))),
+            ),
+            SettingsTile(
+              title: const Text('关于相匣'),
+              leading: const Icon(Icons.info_outline_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onPressed: (context) => _showAbout(),
+            ),
+          ],
+        ),
+        SettingsSection(
+          tiles: [
+            SettingsTile(
+              title: const Text('清空所有数据', style: TextStyle(color: Colors.red)),
+              onPressed: (context) => _wipeAll(),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

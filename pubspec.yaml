@@ -12,6 +12,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  settings_ui_plus: ^0.2.8
   uikit_liquid_glass: ^0.1.0
 
 dev_dependencies:

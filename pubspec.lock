@@ -175,6 +175,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.0.6"
+  settings_ui_plus:
+    dependency: "direct main"
+    description:
+      name: settings_ui_plus
+      sha256: f310ece952491f447ee4c753af22ed39ef602f574ea678f7fe7dd17dd63aee75
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.8"
   sky_engine:
     dependency: transitive
     description: flutter
