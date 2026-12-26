@@ -3,6 +3,7 @@ import UIKit
 
 final class VaultGlassSegmentView: NSObject, FlutterPlatformView {
     private let control: UISegmentedControl
+    private let container: UIVisualEffectView
     private let channel: FlutterMethodChannel
 
     init(
@@ -33,6 +34,18 @@ final class VaultGlassSegmentView: NSObject, FlutterPlatformView {
         control.frame = CGRect(x: 0, y: 0, width: max(frame.width, 300), height: 34)
         control.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         self.control = control
+        let container = UIVisualEffectView(effect: VaultViewerGlassMaterial.effect())
+        container.layer.cornerRadius = 17
+        container.layer.cornerCurve = .continuous
+        container.clipsToBounds = true
+        container.layer.borderWidth = 0.6
+        container.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
+        container.frame = CGRect(x: 0, y: 0, width: max(frame.width, 300), height: 34)
+        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        control.frame = container.contentView.bounds
+        control.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.contentView.addSubview(control)
+        self.container = container
         super.init()
         control.addTarget(self, action: #selector(valueChanged), for: .valueChanged)
         channel.setMethodCallHandler { [weak self] call, result in
@@ -53,7 +66,7 @@ final class VaultGlassSegmentView: NSObject, FlutterPlatformView {
     }
 
     func view() -> UIView {
-        control
+        container
     }
 
     @objc private func valueChanged() {

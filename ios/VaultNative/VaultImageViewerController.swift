@@ -1,7 +1,7 @@
 import Flutter
 import UIKit
 
-final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
+final class VaultImageViewerController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var fileURL: URL
     private var metadata: VaultViewerMetadata
     private let onClose: ((Bool) -> Void)?
@@ -128,9 +128,11 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
 
         let leftSwipe = UISwipeGestureRecognizer(target: self, action: #selector(nextTapped))
         leftSwipe.direction = .left
+        leftSwipe.delegate = self
         view.addGestureRecognizer(leftSwipe)
         let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
         rightSwipe.direction = .right
+        rightSwipe.delegate = self
         view.addGestureRecognizer(rightSwipe)
         scrollView.panGestureRecognizer.require(toFail: leftSwipe)
         scrollView.panGestureRecognizer.require(toFail: rightSwipe)
@@ -260,11 +262,17 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
     }
 
     @objc private func previousTapped() {
+        if scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 { return }
         move(by: -1)
     }
 
     @objc private func nextTapped() {
+        if scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 { return }
         move(by: 1)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
     }
 
     private func move(by delta: Int) {

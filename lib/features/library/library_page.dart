@@ -368,10 +368,7 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
               if (!_selecting) ...[
                 const SizedBox(height: 8),
-                VaultGlassSurface(
-                  kind: 'capsule',
-                  padding: const EdgeInsets.all(3),
-                  child: VaultGlassSegment(
+                VaultGlassSegment(
                     labels: [
                       for (final category in MediaCategory.values)
                         '${_categoryLabel(category)} ${countFor(category)}',
@@ -383,7 +380,6 @@ class _LibraryPageState extends State<LibraryPage> {
                       }
                     },
                   ),
-                ),
                 const SizedBox(height: 8),
                 if (!widget.favoritesOnly) ...[
                   SizedBox(

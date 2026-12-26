@@ -233,10 +233,7 @@ class _TrashPageState extends State<TrashPage> {
               ),
               if (!_selecting) ...[
                 const SizedBox(height: 8),
-                VaultGlassSurface(
-                  kind: 'capsule',
-                  padding: const EdgeInsets.all(3),
-                  child: VaultGlassSegment(
+                VaultGlassSegment(
                     labels: [
                       for (final category in MediaCategory.values)
                         category == MediaCategory.photo
@@ -251,7 +248,6 @@ class _TrashPageState extends State<TrashPage> {
                         widget.controller.selectCategory(MediaCategory.values[index]);
                       }
                     },
-                  ),
                 ),
               ],
               Expanded(
