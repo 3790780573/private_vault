@@ -1,4 +1,4 @@
-name: 修复解锁后出现“暂时无法读取安全状态”的BUG
+name: 隐私相册
 on:
   workflow_dispatch:
 permissions:
