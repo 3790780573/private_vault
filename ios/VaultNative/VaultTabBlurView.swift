@@ -6,6 +6,8 @@ final class VaultTabBlurView: NSObject, FlutterPlatformView {
 
     init(frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) {
         blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+        blurView.frame = CGRect(x: 0, y: 0, width: max(frame.width, 360), height: max(frame.height, 6))
+        blurView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         super.init()
     }
 

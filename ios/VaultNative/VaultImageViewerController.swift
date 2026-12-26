@@ -132,6 +132,8 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         let rightSwipe = UISwipeGestureRecognizer(target: self, action: #selector(previousTapped))
         rightSwipe.direction = .right
         view.addGestureRecognizer(rightSwipe)
+        scrollView.panGestureRecognizer.require(toFail: leftSwipe)
+        scrollView.panGestureRecognizer.require(toFail: rightSwipe)
         let dismissPan = UIPanGestureRecognizer(target: self, action: #selector(handleDismissPan(_:)))
         view.addGestureRecognizer(dismissPan)
 
@@ -341,7 +343,7 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         bottomGlass.clipsToBounds = true
         bottomGlass.layer.borderWidth = 0.6
         bottomGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
-        bottomGlass.alpha = 0
+        bottomGlass.alpha = 1
         bottomGlass.isUserInteractionEnabled = true
         configureCapsuleButton(favoriteButton, symbol: "heart", action: #selector(favoriteTapped))
         configureCapsuleButton(deleteButton, symbol: "trash", action: #selector(deleteTapped))

@@ -42,6 +42,7 @@ final class VaultTabBarView: NSObject, FlutterPlatformView {
         tabBar.items = items
         tabBar.selectedItem = selected < items.count ? items[selected] : nil
         tabBar.isTranslucent = true
+        tabBar.frame = CGRect(x: 0, y: 0, width: max(frame.width, 360), height: max(frame.height, 56))
         tabBar.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         self.tabBar = tabBar
         super.init()
