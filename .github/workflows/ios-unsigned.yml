@@ -1,5 +1,4 @@
 name: 隐私相册
-run-name: 修复解锁后出现读取安全状态的BUG
 on:
   workflow_dispatch:
 permissions:
