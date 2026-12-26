@@ -175,6 +175,8 @@ final class VaultImageViewerController: UIViewController, UIScrollViewDelegate {
         )
         detailDateLabel.frame = CGRect(x: 16, y: 14, width: detailPopup.bounds.width - 32, height: 22)
         detailMetaLabel.frame = CGRect(x: 16, y: 42, width: detailPopup.bounds.width - 32, height: 72)
+        view.bringSubviewToFront(detailPopup)
+        view.bringSubviewToFront(bottomGlass)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

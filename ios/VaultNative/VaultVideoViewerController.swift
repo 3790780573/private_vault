@@ -308,6 +308,10 @@ final class VaultVideoViewerController: UIViewController {
         detailPopup.frame = CGRect(x: 40, y: view.safeAreaInsets.top + 120, width: width - 80, height: 132)
         detailDateLabel.frame = CGRect(x: 16, y: 14, width: detailPopup.bounds.width - 32, height: 22)
         detailMetaLabel.frame = CGRect(x: 16, y: 42, width: detailPopup.bounds.width - 32, height: 72)
+        view.bringSubviewToFront(navigator)
+        view.bringSubviewToFront(actionGlass)
+        view.bringSubviewToFront(detailPopup)
+        view.bringSubviewToFront(topBar)
         loadingView.center = CGPoint(x: width / 2, y: height / 2)
         errorLabel.frame = CGRect(x: 28, y: height / 2 - 62, width: width - 56, height: 124)
         if previewContainer.alpha > 0 {
