@@ -51,6 +51,12 @@ import UIKit
                 withId: "private_vault/tab_blur"
             )
         }
+        if let registrar = self.registrar(forPlugin: "VaultTabBar") {
+            registrar.register(
+                VaultTabBarFactory(messenger: registrar.messenger()),
+                withId: "private_vault/tab_bar"
+            )
+        }
         if let base = try? FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,

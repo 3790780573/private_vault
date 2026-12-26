@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:uikit_liquid_glass/uikit_liquid_glass.dart';
 import '../backup/vault_backup_controller.dart';
 import '../../ui/widgets/vault_glass_controls.dart';
 import '../../ui/widgets/vault_motion.dart';
@@ -81,7 +80,6 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -100,34 +98,14 @@ class _HomeShellState extends State<HomeShell> {
             const VaultTabBlur(height: 6),
             Transform.translate(
               offset: const Offset(0, 12),
-              child: GlassTabBar(
+              child: VaultTabBar(
                 tabs: const [
-                  GlassTab(
-                    label: '库',
-                    symbol: 'square.grid.2x2',
-                    selectedSymbol: 'square.grid.2x2.fill',
-                    icon: Icons.photo_library_outlined,
-                    selectedIcon: Icons.photo_library_rounded,
-                  ),
-                  GlassTab(
-                    label: '回收站',
-                    symbol: 'trash',
-                    selectedSymbol: 'trash.fill',
-                    icon: Icons.delete_outline_rounded,
-                    selectedIcon: Icons.delete_rounded,
-                  ),
-                  GlassTab(
-                    label: '设置',
-                    symbol: 'gearshape',
-                    selectedSymbol: 'gearshape.fill',
-                    icon: Icons.settings_outlined,
-                    selectedIcon: Icons.settings_rounded,
-                  ),
+                  (title: '库', symbol: 'square.grid.2x2', selectedSymbol: 'square.grid.2x2.fill'),
+                  (title: '回收站', symbol: 'trash', selectedSymbol: 'trash.fill'),
+                  (title: '设置', symbol: 'gearshape', selectedSymbol: 'gearshape.fill'),
                 ],
                 selected: _index,
                 onSelected: _selectTab,
-                tint: scheme.primary,
-                brightness: Theme.of(context).brightness,
               ),
             ),
           ],

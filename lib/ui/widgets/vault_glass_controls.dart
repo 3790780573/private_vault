@@ -244,6 +244,80 @@ class VaultTabBlur extends StatelessWidget {
   }
 }
 
+/// Native UITabBar (Liquid Glass on iOS 26) with selection callbacks.
+class VaultTabBar extends StatefulWidget {
+  const VaultTabBar({
+    super.key,
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<({String title, String symbol, String selectedSymbol})> tabs;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  State<VaultTabBar> createState() => _VaultTabBarState();
+}
+
+class _VaultTabBarState extends State<VaultTabBar> {
+  MethodChannel? _channel;
+
+  void _onCreated(int viewId) {
+    final channel = MethodChannel('private_vault/tab_bar/$viewId');
+    channel.setMethodCallHandler((call) async {
+      if (call.method != 'changed') return;
+      final index = call.arguments;
+      if (index is int) widget.onSelected(index);
+    });
+    _channel = channel;
+  }
+
+  @override
+  void dispose() {
+    _channel?.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Platform.isIOS) {
+      return BottomNavigationBar(
+        currentIndex: widget.selected,
+        onTap: widget.onSelected,
+        items: [
+          for (final tab in widget.tabs)
+            BottomNavigationBarItem(
+              label: tab.title,
+              icon: const Icon(Icons.circle_outlined),
+            ),
+        ],
+      );
+    }
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: UiKitView(
+        viewType: 'private_vault/tab_bar',
+        creationParams: <String, Object?>{
+          'tabs': [
+            for (final tab in widget.tabs)
+              {
+                'title': tab.title,
+                'symbol': tab.symbol,
+                'selectedSymbol': tab.selectedSymbol,
+              },
+          ],
+          'selected': widget.selected,
+        },
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _onCreated,
+      ),
+    );
+  }
+}
+
 class _VaultGlassSegmentState extends State<VaultGlassSegment> {
   MethodChannel? _channel;
 
