@@ -1,6 +1,12 @@
 name: 隐私相册
+run-name: ${{ inputs.run_title }}
 on:
   workflow_dispatch:
+    inputs:
+      run_title:
+        description: 本次运行标题（功能/修复说明）
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
