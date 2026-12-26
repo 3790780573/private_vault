@@ -13,6 +13,9 @@ class VaultSpringPageRoute<T> extends CupertinoPageRoute<T> {
     super.fullscreenDialog,
   });
 
+  @override
+  bool get opaque => true;
+
   static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 460),
     bounce: 0.0,
