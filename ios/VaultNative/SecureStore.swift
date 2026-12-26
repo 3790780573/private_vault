@@ -48,6 +48,12 @@ enum VaultKeychain {
             throw VaultSecurityError.keychain(updateStatus)
         }
 
+        // 兼容：目标条目可能因 accessible/属性差异而重复，先删除同名旧条目再新增。
+        let deleteStatus = SecItemDelete(query as CFDictionary)
+        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+            throw VaultSecurityError.keychain(deleteStatus)
+        }
+
         var attributes = query
         attributes[kSecValueData as String] = data
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
