@@ -1,4 +1,4 @@
-name: ios-unsigned-ipa
+name: 修复解锁后出现“暂时无法读取安全状态”的BUG
 on:
   workflow_dispatch:
 permissions:
